@@ -1,0 +1,1427 @@
+"use client";
+
+import Image from "next/image";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import {
+  CHAPTERS,
+  CHARACTERS,
+  ENEMIES,
+  GEARS,
+  ITEMS,
+  MAPS,
+  WEAPONS,
+  describeGear,
+  enemyArt,
+  gearSlotName,
+  loc,
+  rarityLabel,
+} from "@/game/content";
+import { AnitoEngine } from "@/game/engine";
+import { buildShareText, makeT, type TFunc } from "@/game/i18n";
+import type { MusicScene } from "@/game/music";
+import {
+  buyCharacter,
+  buyItem,
+  forgeGear,
+  getHeroBonuses,
+  getHeroLevel,
+  getProfile,
+  getServerProfile,
+  recordRun,
+  setLanguage as setProfileLanguage,
+  setMuted as setProfileMuted,
+  subscribeProfile,
+  type Profile,
+} from "@/game/profile";
+import type {
+  CharacterId,
+  HudState,
+  ItemId,
+  Language,
+  MapId,
+  Phase,
+  RunConfig,
+  RunResult,
+  RunRewards,
+  UpgradeChoice,
+  UpgradeId,
+} from "@/game/types";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  FullscreenExitIcon,
+  FullscreenIcon,
+  MoonIcon,
+  PauseIcon,
+  RestartIcon,
+  ShareIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+  SwordsIcon,
+  UpgradeIcon,
+} from "./icons";
+import {
+  CharacterScreen,
+  CodexScreen,
+  EndlessScreen,
+  ShopScreen,
+  StoryScreen,
+  TitleScreen,
+} from "./Menus";
+
+type Screen =
+  | "title"
+  | "story"
+  | "endless"
+  | "characters"
+  | "shop"
+  | "codex";
+
+const noopSubscribe = () => () => {};
+const getTouchClient = () =>
+  window.matchMedia("(pointer: coarse)").matches ||
+  navigator.maxTouchPoints > 0;
+const getTouchServer = () => false;
+
+function formatTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function formatCompact(n: number): string {
+  if (n >= 100000) return `${(n / 1000).toFixed(0)}k`;
+  if (n >= 10000) return `${(n / 1000).toFixed(1)}k`;
+  return n.toLocaleString("en-US");
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through to legacy copy */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  ROOT COMPONENT                                                     */
+/* ------------------------------------------------------------------ */
+
+export default function AnitoGame() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<AnitoEngine | null>(null);
+  const runConfigRef = useRef<RunConfig | null>(null);
+
+  const [screen, setScreen] = useState<Screen>("title");
+  const [phase, setPhase] = useState<Phase>("title");
+  const [hud, setHud] = useState<HudState | null>(null);
+  const [choices, setChoices] = useState<UpgradeChoice[]>([]);
+  const [levelUpNumber, setLevelUpNumber] = useState(1);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [rewards, setRewards] = useState<RunRewards | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [selectedChar, setSelectedChar] = useState<CharacterId>("babaylan");
+  const [selectedChapter, setSelectedChapter] = useState<string>("ch1");
+  const [selectedMap, setSelectedMap] = useState<MapId>("baryo");
+  const [subtitle, setSubtitle] = useState<{
+    text: string;
+    kind: "hero" | "boss";
+    key: number;
+  } | null>(null);
+
+  const profile = useSyncExternalStore(
+    subscribeProfile,
+    getProfile,
+    getServerProfile,
+  );
+  const isTouch = useSyncExternalStore(
+    noopSubscribe,
+    getTouchClient,
+    getTouchServer,
+  );
+  const lang = profile.language;
+  const t = makeT(lang);
+
+  // Boot the engine once
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const engine = new AnitoEngine(canvas, {
+      onHud: (h) => setHud(h),
+      onPhase: (p) => setPhase(p),
+      onLevelUp: (c, lvl) => {
+        setChoices(c);
+        setLevelUpNumber(lvl);
+      },
+      onResult: (res) => {
+        const rw = recordRun(res);
+        setRewards(rw);
+        setResult(res);
+        setCopied(false);
+      },
+      onVoice: (text, kind) => {
+        setSubtitle({ text, kind, key: Date.now() });
+      },
+    });
+    engineRef.current = engine;
+
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  // Fullscreen tracking
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    onChange();
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // Browsers only allow audio after a gesture: unlock on the first tap/key so
+  // the menu soundtrack starts as soon as the player interacts with the title.
+  useEffect(() => {
+    const unlock = () => {
+      engineRef.current?.unlockAudio();
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // Each menu screen gets its own soundtrack variation.
+  useEffect(() => {
+    if (phase !== "title") return;
+    const scene: MusicScene =
+      screen === "characters" || screen === "codex"
+        ? "hall"
+        : screen === "story" || screen === "endless"
+          ? "story"
+          : screen === "shop"
+            ? "shop"
+            : "menu";
+    engineRef.current?.setMenuScene(scene);
+  }, [screen, phase]);
+
+  // Soft click for every enabled button (canvas / joystick are not buttons).
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest("button");
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      engineRef.current?.uiSound("tap");
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, []);
+
+  // Screen transition whooshes.
+  const prevScreen = useRef<Screen>(screen);
+  useEffect(() => {
+    if (prevScreen.current !== screen) {
+      engineRef.current?.uiSound(screen === "title" ? "back" : "open");
+      prevScreen.current = screen;
+    }
+  }, [screen]);
+
+  // Keep engine mute state in sync
+  useEffect(() => {
+    engineRef.current?.setMuted(profile.muted);
+  }, [profile.muted]);
+
+  // Stop movement input whenever we leave the action
+  useEffect(() => {
+    if (phase !== "playing") engineRef.current?.setJoystick(0, 0);
+  }, [phase]);
+
+  const launchRun = useCallback((cfg: RunConfig) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    runConfigRef.current = cfg;
+    eng.unlockAudio();
+    setChoices([]);
+    setResult(null);
+    setRewards(null);
+    setCopied(false);
+    eng.startRun(cfg);
+  }, []);
+
+  const buildConfig = useCallback(
+    (
+      mode: RunConfig["mode"],
+      mapId: MapId,
+      characterId: CharacterId,
+      chapterId?: string,
+    ): RunConfig => {
+      const p = getProfile();
+      return {
+        mode,
+        mapId,
+        characterId,
+        chapterId,
+        language: p.language,
+        relics: [...p.ownedItems],
+        heroLevel: getHeroLevel(p, characterId),
+        bonuses: getHeroBonuses(characterId, p),
+      };
+    },
+    [],
+  );
+
+  const startStory = useCallback(
+    (chapterId: string, charId: CharacterId) => {
+      const ch = CHAPTERS[chapterId];
+      if (!ch) return;
+      launchRun(buildConfig("story", ch.mapId, charId, chapterId));
+    },
+    [buildConfig, launchRun],
+  );
+
+  const startEndless = useCallback(
+    (mapId: MapId, charId: CharacterId) => {
+      launchRun(buildConfig("endless", mapId, charId));
+    },
+    [buildConfig, launchRun],
+  );
+
+  const retryRun = useCallback(() => {
+    if (!result) return;
+    launchRun(
+      buildConfig(result.mode, result.mapId, result.characterId, result.chapterId),
+    );
+  }, [buildConfig, launchRun, result]);
+
+  const nextChapter = useCallback(() => {
+    const nextId = rewards?.nextChapterId;
+    if (!nextId) return;
+    const ch = CHAPTERS[nextId];
+    if (!ch) return;
+    const p = getProfile();
+    const char: CharacterId =
+      result && isCharUnlocked(result.characterId, p)
+        ? result.characterId
+        : "babaylan";
+    setSelectedChapter(nextId);
+    launchRun(buildConfig("story", ch.mapId, char, nextId));
+  }, [buildConfig, launchRun, result, rewards]);
+
+  const goHome = useCallback(() => {
+    engineRef.current?.toTitle();
+    setResult(null);
+    setRewards(null);
+    setScreen("title");
+  }, []);
+
+  const retryRunRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    retryRunRef.current = retryRun;
+  }, [retryRun]);
+
+  // Global hotkeys: M = mute, Enter = retry on result screens
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyM" && !e.repeat) {
+        setProfileMuted(!getProfile().muted);
+      }
+      if (
+        e.code === "Enter" &&
+        !e.repeat &&
+        (phase === "gameover" || phase === "victory")
+      ) {
+        const tag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (tag !== "BUTTON") retryRunRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase]);
+
+  const handleCopy = useCallback(async () => {
+    if (!result) return;
+    const text = buildShareText(lang, result.victory, {
+      time: formatTime(result.time),
+      level: result.level,
+      kills: result.kills,
+      weapons: result.weapons
+        .map((w) => {
+          const name = loc(WEAPONS[w.id].nameL, lang);
+          return w.level > 1 ? `${name} Lv${w.level}` : name;
+        })
+        .join(", "),
+    });
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    }
+  }, [lang, result]);
+
+  const handleBuy = useCallback((id: ItemId) => {
+    const ok = buyItem(id);
+    if (ok) engineRef.current?.uiSound("select");
+    return ok;
+  }, []);
+
+  const handleRecruit = useCallback((id: CharacterId) => {
+    const ok = buyCharacter(id);
+    engineRef.current?.uiSound(ok ? "recruit" : "deny");
+    return ok;
+  }, []);
+
+  const handleForge = useCallback(() => {
+    const res = forgeGear();
+    if (res.ok) {
+      engineRef.current?.uiSound("forge");
+      if (res.gear?.rarity === 6) {
+        engineRef.current?.uiSound("legendary");
+      } else {
+        engineRef.current?.uiSound("star");
+      }
+    } else {
+      engineRef.current?.uiSound("deny");
+    }
+    return res;
+  }, []);
+
+  const handleCharSound = useCallback(
+    (kind: "equip" | "upgrade" | "sell" | "deny") => {
+      const map = {
+        equip: "equip",
+        upgrade: "star",
+        sell: "star",
+        deny: "deny",
+      } as const;
+      engineRef.current?.uiSound(map[kind]);
+    },
+    [],
+  );
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      /* fullscreen may be unavailable */
+    }
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setProfileMuted(!getProfile().muted);
+  }, []);
+
+  const chrome = {
+    t,
+    lang,
+    profile,
+    isFullscreen,
+    onSetLanguage: (l: Language) => {
+      engineRef.current?.uiSound("select");
+      setProfileLanguage(l);
+    },
+    onToggleFullscreen: () => {
+      void toggleFullscreen();
+    },
+    onToggleMute: toggleMute,
+  };
+
+  const inRun = phase !== "title";
+
+  return (
+    <main className="fixed inset-0 select-none overflow-hidden bg-[#04100d] font-sans text-[#f4ead2]">
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 block h-full w-full touch-none"
+        aria-label="ANITO: Gabi ng Aswang — game canvas"
+      />
+      <div className="film-grain pointer-events-none absolute inset-0 z-[5]" />
+
+      {inRun && hud && (
+        <Hud
+          hud={hud}
+          phase={phase}
+          t={t}
+          lang={lang}
+          muted={profile.muted}
+          isFullscreen={isFullscreen}
+          onPause={() => engineRef.current?.pause()}
+          onToggleMute={toggleMute}
+          onToggleFullscreen={() => {
+            void toggleFullscreen();
+          }}
+        />
+      )}
+
+      {isTouch && phase === "playing" && (
+        <div className="absolute bottom-6 left-5 z-30">
+          <TouchJoystick
+            label={t("hud.joystick")}
+            onMove={(x, y) => engineRef.current?.setJoystick(x, y)}
+            onEnd={() => engineRef.current?.setJoystick(0, 0)}
+          />
+        </div>
+      )}
+
+      {phase === "title" && screen === "title" && (
+        <TitleScreen
+          {...chrome}
+          onOpen={(s) => {
+            engineRef.current?.uiSound("select");
+            setScreen(s);
+          }}
+        />
+      )}
+
+      {inRun && subtitle && (
+        <div
+          key={subtitle.key}
+          style={{
+            animationDuration: `${Math.min(6.2, Math.max(3.4, 2.0 + subtitle.text.length * 0.05))}s`,
+          }}
+          className={`voice-sub pointer-events-none absolute bottom-48 left-1/2 z-30 w-[min(92vw,560px)] rounded-2xl border bg-[#04100d]/85 px-4 py-2.5 text-center shadow-[0_10px_34px_rgba(0,0,0,0.5)] backdrop-blur-md sm:bottom-24 ${
+            subtitle.kind === "boss"
+              ? "border-[#ff8a5a]/45"
+              : "border-[#f2c14e]/40"
+          }`}
+        >
+          <p className="text-sm font-medium leading-snug text-[#fff3e0]">
+            “{subtitle.text}”
+          </p>
+        </div>
+      )}
+
+      {phase === "title" && screen === "story" && (
+        <StoryScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          selectedChapter={selectedChapter}
+          onSelectChapter={setSelectedChapter}
+          selectedChar={selectedChar}
+          onSelectChar={setSelectedChar}
+          onStart={startStory}
+        />
+      )}
+
+      {phase === "title" && screen === "characters" && (
+        <CharacterScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          onSound={handleCharSound}
+        />
+      )}
+
+      {phase === "title" && screen === "endless" && (
+        <EndlessScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          selectedMap={selectedMap}
+          onSelectMap={setSelectedMap}
+          selectedChar={selectedChar}
+          onSelectChar={setSelectedChar}
+          onStart={startEndless}
+        />
+      )}
+
+      {phase === "title" && screen === "shop" && (
+        <ShopScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          onBuy={handleBuy}
+          onRecruit={handleRecruit}
+          onForge={handleForge}
+        />
+      )}
+
+      {phase === "title" && screen === "codex" && (
+        <CodexScreen {...chrome} onBack={() => setScreen("title")} />
+      )}
+
+      {phase === "levelup" && choices.length > 0 && (
+        <LevelUpOverlay
+          choices={choices}
+          level={levelUpNumber}
+          t={t}
+          onChoose={(id) => engineRef.current?.chooseUpgrade(id)}
+        />
+      )}
+
+      {phase === "paused" && hud && (
+        <PausedOverlay
+          hud={hud}
+          t={t}
+          onResume={() => engineRef.current?.resume()}
+          onRestart={() => {
+            const cfg = runConfigRef.current;
+            if (cfg) launchRun({ ...cfg, language: getProfile().language, relics: [...getProfile().ownedItems] });
+          }}
+          onTitle={goHome}
+        />
+      )}
+
+      {(phase === "gameover" || phase === "victory") && result && rewards && (
+        <ResultOverlay
+          result={result}
+          rewards={rewards}
+          profile={profile}
+          t={t}
+          lang={lang}
+          copied={copied}
+          onRetry={retryRun}
+          onNextChapter={nextChapter}
+          onHome={goHome}
+          onShare={() => {
+            void handleCopy();
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function isCharUnlocked(id: CharacterId, p: Profile): boolean {
+  return CHARACTERS[id].defaultUnlocked || p.unlockedCharacters.includes(id);
+}
+
+/* ------------------------------------------------------------------ */
+/*  HUD                                                                */
+/* ------------------------------------------------------------------ */
+
+function Hud({
+  hud,
+  phase,
+  t,
+  lang,
+  muted,
+  isFullscreen,
+  onPause,
+  onToggleMute,
+  onToggleFullscreen,
+}: {
+  hud: HudState;
+  phase: Phase;
+  t: TFunc;
+  lang: Language;
+  muted: boolean;
+  isFullscreen: boolean;
+  onPause: () => void;
+  onToggleMute: () => void;
+  onToggleFullscreen: () => void;
+}) {
+  const xpPct = Math.min(100, (hud.xp / Math.max(1, hud.xpNext)) * 100);
+  const hpPct = Math.max(
+    0,
+    Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100),
+  );
+  const bossPct = hud.boss
+    ? Math.max(
+        0,
+        Math.min(100, (hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100),
+      )
+    : 0;
+  const lowHp = hpPct < 30;
+
+  return (
+    <>
+      {/* XP bar */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-2.5 bg-black/70">
+        <div
+          className="h-full bg-gradient-to-r from-[#b3261e] via-[#f2c14e] to-[#ffe6a3] shadow-[0_0_12px_rgba(242,193,78,0.85)] transition-[width] duration-100 ease-linear"
+          style={{ width: `${xpPct}%` }}
+        />
+      </div>
+
+      {/* Top-left: time, level, HP */}
+      <div className="pointer-events-none absolute left-3 top-4 z-30 flex flex-col items-start gap-2 sm:left-5 sm:top-5">
+        <div className="flex items-center gap-2 rounded-2xl border border-[#f2c14e]/25 bg-[#04100d]/70 px-3 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] backdrop-blur-md">
+          <MoonIcon className="h-4 w-4 text-[#f2c14e] sm:h-5 sm:w-5" />
+          <span className="font-condensed text-2xl leading-none tracking-wide text-[#fff3d6] sm:text-3xl">
+            {formatTime(hud.time)}
+          </span>
+          <span className="ml-1 rounded-full border border-[#f2c14e]/30 bg-[#f2c14e]/10 px-2 py-0.5 font-condensed text-sm leading-none tracking-widest text-[#ffe6a3] sm:text-base">
+            LV {hud.level}
+          </span>
+          <Image
+            src={enemyArt(MAPS[hud.mapId].bossId)}
+            alt=""
+            width={26}
+            height={26}
+            unoptimized
+            className="h-6 w-6 rounded-full border border-[#f2c14e]/40 object-cover"
+          />
+        </div>
+
+        <div className="w-44 sm:w-56">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f4ead2]/70">
+            <span className="flex items-center gap-1.5">
+              <span
+                className={`text-[12px] leading-none ${
+                  lowHp ? "text-[#ff5a36]" : "text-[#ff8f7a]"
+                }`}
+              >
+                ♥
+              </span>
+              {t("hud.health")}
+            </span>
+            <span className="font-condensed text-sm tracking-wider text-[#fff3d6]">
+              {hud.hp}/{hud.maxHp}
+            </span>
+          </div>
+          <div className="mt-1 h-3 overflow-hidden rounded-full border border-white/10 bg-black/65">
+            <div
+              className={`h-full rounded-full transition-[width] duration-150 ease-out ${
+                lowHp
+                  ? "bg-gradient-to-r from-[#b3261e] to-[#ff5a36] shadow-[0_0_14px_rgba(255,90,54,0.9)]"
+                  : "bg-gradient-to-r from-[#b3261e] via-[#ff5a36] to-[#ffb199] shadow-[0_0_10px_rgba(255,90,54,0.55)]"
+              }`}
+              style={{ width: `${hpPct}%` }}
+            />
+          </div>
+          {hud.reviveReady && (
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#ffe6a3]/30 bg-black/50 py-0.5 pl-1 pr-2.5 text-[10px] font-semibold text-[#ffe6a3]/90">
+              <Image
+                src="/art/item-kandila.svg"
+                alt=""
+                width={20}
+                height={20}
+                unoptimized
+                className="h-5 w-5 rounded-full object-cover"
+              />
+              {t("hud.reviveReady")}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Top-right buttons */}
+      <div className="absolute right-3 top-4 z-30 flex items-center gap-2 sm:right-5 sm:top-5">
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? t("title.exitFullscreen") : t("title.fullscreen")}
+          title={isFullscreen ? t("title.exitFullscreen") : t("title.fullscreen")}
+          className="btn-icon hidden sm:inline-flex"
+        >
+          {isFullscreen ? (
+            <FullscreenExitIcon className="h-5 w-5" />
+          ) : (
+            <FullscreenIcon className="h-5 w-5" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={muted ? t("hud.unmute") : t("hud.mute")}
+          title={muted ? t("hud.unmute") : t("hud.mute")}
+          className="btn-icon"
+        >
+          {muted ? (
+            <SoundOffIcon className="h-5 w-5" />
+          ) : (
+            <SoundOnIcon className="h-5 w-5" />
+          )}
+        </button>
+        {phase === "playing" && (
+          <button
+            type="button"
+            onClick={onPause}
+            aria-label={t("hud.pause")}
+            title={`${t("hud.pause")} (P / Esc)`}
+            className="btn-icon"
+          >
+            <PauseIcon className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Boss health */}
+      {hud.boss && (
+        <div className="pointer-events-none absolute left-1/2 top-[122px] z-20 flex w-[min(90vw,540px)] -translate-x-1/2 items-center gap-2.5 lg:top-6 lg:w-[min(50vw,600px)]">
+          <Image
+            src={enemyArt(hud.boss.id)}
+            alt=""
+            width={56}
+            height={56}
+            unoptimized
+            className="h-11 w-11 shrink-0 rounded-full border-2 border-[#f2c14e]/70 object-cover shadow-[0_0_20px_rgba(255,120,60,0.35)] sm:h-14 sm:w-14"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-end justify-between gap-2">
+              <span className="truncate font-display text-[11px] font-black uppercase tracking-[0.18em] text-[#ffd9a8] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-sm">
+                {loc(ENEMIES[hud.boss.id].nameL, lang)}
+                {hud.bossesLeft > 1 ? ` ×${hud.bossesLeft}` : ""}
+              </span>
+              <span className="font-condensed text-sm tracking-wider text-[#ffd9a8]/85">
+                {hud.boss.hp}
+              </span>
+            </div>
+            <div className="h-3.5 overflow-hidden rounded-full border border-[#f2c14e]/35 bg-black/70 shadow-[0_0_24px_rgba(0,0,0,0.6)]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#7a1a12] via-[#e2502a] to-[#ffb347] shadow-[0_0_14px_rgba(255,120,60,0.7)] transition-[width] duration-150 ease-out"
+                style={{ width: `${bossPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Weapon medallions (desktop) */}
+      <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 items-end gap-2 md:flex">
+        {hud.weapons.map((w) => (
+          <div
+            key={w.id}
+            className="flex flex-col items-center gap-1"
+            title={`${loc(WEAPONS[w.id].nameL, lang)} · Lv ${w.level}`}
+          >
+            <div className="overflow-hidden rounded-full border border-[#f2c14e]/45 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
+              <Image
+                src={WEAPONS[w.id].art}
+                alt=""
+                width={48}
+                height={48}
+                unoptimized
+                className="h-11 w-11 object-cover"
+              />
+            </div>
+            <div className="flex gap-0.5">
+              {Array.from({ length: w.level }).map((_, i) => (
+                <span
+                  key={i}
+                  className="h-1 w-1.5 rounded-full bg-[#f2c14e]"
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Kills */}
+      <div className="pointer-events-none absolute bottom-5 right-5 z-20 hidden items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 backdrop-blur-sm sm:flex">
+        <span className="font-condensed text-lg leading-none text-[#ffe6a3]">
+          {hud.kills}
+        </span>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f4ead2]/60">
+          {t("hud.foes")}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  TOUCH JOYSTICK                                                     */
+/* ------------------------------------------------------------------ */
+
+function TouchJoystick({
+  label,
+  onMove,
+  onEnd,
+}: {
+  label: string;
+  onMove: (x: number, y: number) => void;
+  onEnd: () => void;
+}) {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const activeId = useRef<number | null>(null);
+
+  const update = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const base = baseRef.current;
+    const knob = knobRef.current;
+    if (!base || !knob) return;
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const max = rect.width / 2 - 20;
+    const d = Math.hypot(dx, dy);
+    if (d > max) {
+      dx = (dx / d) * max;
+      dy = (dy / d) * max;
+    }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    onMove(dx / max, dy / max);
+  };
+
+  const handleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (activeId.current !== null) return;
+    activeId.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    update(e);
+  };
+
+  const handleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (activeId.current !== e.pointerId) return;
+    update(e);
+  };
+
+  const handleUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (activeId.current !== e.pointerId) return;
+    activeId.current = null;
+    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
+    onEnd();
+  };
+
+  return (
+    <div
+      ref={baseRef}
+      onPointerDown={handleDown}
+      onPointerMove={handleMove}
+      onPointerUp={handleUp}
+      onPointerCancel={handleUp}
+      className="pointer-events-auto relative flex h-40 w-40 touch-none items-center justify-center rounded-full border border-[#f2c14e]/35 bg-black/40 shadow-[inset_0_0_34px_rgba(0,0,0,0.65),0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-sm"
+      aria-label="Movement joystick"
+    >
+      <span className="pointer-events-none absolute text-[9px] font-bold uppercase tracking-[0.3em] text-[#f2c14e]/45">
+        {label}
+      </span>
+      {/* directional pips */}
+      <span className="pointer-events-none absolute left-1/2 top-2.5 h-0 w-0 -translate-x-1/2 border-x-[5px] border-b-[7px] border-x-transparent border-b-[#f2c14e]/40" />
+      <span className="pointer-events-none absolute bottom-2.5 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[#f2c14e]/40" />
+      <span className="pointer-events-none absolute left-2.5 top-1/2 h-0 w-0 -translate-y-1/2 border-y-[5px] border-r-[7px] border-y-transparent border-r-[#f2c14e]/40" />
+      <span className="pointer-events-none absolute right-2.5 top-1/2 h-0 w-0 -translate-y-1/2 border-y-[5px] border-l-[7px] border-y-transparent border-l-[#f2c14e]/40" />
+      <div
+        ref={knobRef}
+        className="pointer-events-none absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#ffe6a3]/75 bg-gradient-to-b from-[#f2c14e]/55 to-[#b3261e]/55 shadow-[0_0_28px_rgba(242,193,78,0.45)] will-change-transform"
+      >
+        <div className="h-3.5 w-3.5 rounded-full bg-[#fff3d6] shadow-[0_0_12px_rgba(255,243,214,0.95)]" />
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  LEVEL UP OVERLAY                                                   */
+/* ------------------------------------------------------------------ */
+
+function LevelUpOverlay({
+  choices,
+  level,
+  t,
+  onChoose,
+}: {
+  choices: UpgradeChoice[];
+  level: number;
+  t: TFunc;
+  onChoose: (id: UpgradeId) => void;
+}) {
+  return (
+    <section className="thin-scroll absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#020908]/72 px-3 py-5 backdrop-blur-[3px] sm:items-center sm:px-6 sm:py-8">
+      <div className="anim-pop-in w-full max-w-5xl">
+        <div className="text-center">
+          <p className="font-condensed text-base uppercase tracking-[0.42em] text-[#f2c14e]/85 sm:text-lg">
+            {t("levelup.eyebrow", { n: level })}
+          </p>
+          <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-wide text-[#fff3c4] drop-shadow-[0_4px_20px_rgba(242,193,78,0.25)] sm:text-4xl">
+            {t("levelup.title")}
+          </h2>
+          <p className="mt-1.5 text-xs text-[#e9dfc8]/65 sm:text-sm">
+            {t("levelup.sub")}
+          </p>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:mt-6 sm:gap-4 md:grid-cols-3">
+          {choices.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onChoose(c.id)}
+              style={{ animationDelay: `${i * 70}ms` }}
+              className="anim-card-in group relative flex flex-col overflow-hidden rounded-2xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#07120f] text-left shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition duration-200 hover:-translate-y-1 hover:border-[#f2c14e]/80 hover:shadow-[0_24px_70px_rgba(242,193,78,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f2c14e]"
+            >
+              {/* Art header */}
+              <div className="relative h-28 w-full overflow-hidden sm:h-36">
+                <Image
+                  src={c.art}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="(max-width:768px) 100vw, 33vw"
+                  className="object-cover object-center transition duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0c1b16] via-[#0c1b16]/15 to-transparent" />
+                <span
+                  className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] shadow-[0_4px_14px_rgba(0,0,0,0.5)] ${
+                    c.isNew
+                      ? "bg-[#f2c14e] text-[#1a0e03]"
+                      : "border border-[#f2c14e]/45 bg-black/70 text-[#ffe6a3]"
+                  }`}
+                >
+                  {c.isNew
+                    ? c.kind === "weapon"
+                      ? t("levelup.newWeapon")
+                      : t("levelup.newBlessing")
+                    : t("levelup.levelBadge", {
+                        from: c.currentLevel,
+                        to: c.nextLevel,
+                      })}
+                </span>
+                <div className="absolute bottom-2 left-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#f2c14e]/75 bg-[#07120f]/90 text-[#ffe6a3] shadow-[0_6px_18px_rgba(0,0,0,0.6)] sm:h-12 sm:w-12">
+                  <UpgradeIcon icon={c.icon} className="h-5 w-5 sm:h-6 sm:w-6" />
+                </div>
+              </div>
+
+              <div className="flex flex-1 flex-col p-4 pt-3 sm:p-5 sm:pt-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-display text-lg font-extrabold leading-tight text-[#fff3d6] sm:text-xl">
+                    {c.name}
+                  </h3>
+                  <div className="mt-1 flex shrink-0 gap-1">
+                    {Array.from({ length: c.maxLevel }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-1.5 w-2.5 rounded-full ${
+                          idx < c.currentLevel
+                            ? "bg-[#f2c14e]/55"
+                            : idx === c.currentLevel
+                              ? "bg-[#ffe6a3] shadow-[0_0_8px_rgba(255,230,163,0.8)]"
+                              : "bg-white/10"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-1 text-[12px] italic text-[#f2c14e]/75 sm:text-[13px]">
+                  “{c.tagline}”
+                </p>
+                <div className="my-3 h-px w-full bg-gradient-to-r from-white/15 via-white/5 to-transparent" />
+                <p className="text-[14px] leading-snug text-[#f4ead2]/90 sm:text-[15px]">
+                  {c.desc}
+                </p>
+
+                <div className="mt-auto flex items-center justify-between pt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#f4ead2]/45">
+                  <span>
+                    {c.kind === "weapon"
+                      ? t("levelup.weapon")
+                      : t("levelup.blessing")}
+                  </span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-[11px] text-[#ffe6a3]/85">
+                    {i + 1}
+                  </span>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f4ead2]/40">
+          {t("levelup.hint")}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  PAUSED OVERLAY                                                     */
+/* ------------------------------------------------------------------ */
+
+function Stat({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-2.5 py-2.5 text-center ${
+        accent
+          ? "border-[#f2c14e]/40 bg-[#f2c14e]/10"
+          : "border-white/10 bg-black/25"
+      }`}
+    >
+      <div className="font-condensed text-2xl leading-none tracking-wide text-[#fff3d6] sm:text-3xl">
+        {value}
+      </div>
+      <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/55 sm:text-[10px]">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function PausedOverlay({
+  hud,
+  t,
+  onResume,
+  onRestart,
+  onTitle,
+}: {
+  hud: HudState;
+  t: TFunc;
+  onResume: () => void;
+  onRestart: () => void;
+  onTitle: () => void;
+}) {
+  return (
+    <section className="thin-scroll absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#020908]/72 px-4 py-6 backdrop-blur-sm">
+      <div className="anim-pop-in w-full max-w-md rounded-3xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#06100d] p-6 text-center shadow-[0_30px_80px_rgba(0,0,0,0.6)] sm:p-7">
+        <p className="font-condensed text-base uppercase tracking-[0.42em] text-[#f2c14e]/85">
+          {t("pause.eyebrow")}
+        </p>
+        <h2 className="mt-1 font-display text-3xl font-black text-[#fff3c4]">
+          {t("pause.title")}
+        </h2>
+        <p className="mt-2 text-sm text-[#e9dfc8]/65">{t("pause.sub")}</p>
+
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <Stat label={t("pause.time")} value={formatTime(hud.time)} accent />
+          <Stat label={t("pause.level")} value={`Lv ${hud.level}`} />
+          <Stat label={t("pause.foes")} value={String(hud.kills)} />
+        </div>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button type="button" onClick={onResume} className="btn-gold-sm w-full">
+            {t("pause.resume")}
+          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={onRestart} className="btn-ghost-sm w-full">
+              {t("pause.restart")}
+            </button>
+            <button type="button" onClick={onTitle} className="btn-ghost-sm w-full">
+              {t("pause.home")}
+            </button>
+          </div>
+        </div>
+        <p className="mt-4 text-[11px] text-[#f4ead2]/40">{t("pause.hint")}</p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  RESULT OVERLAY                                                     */
+/* ------------------------------------------------------------------ */
+
+function ResultOverlay({
+  result,
+  rewards,
+  profile,
+  t,
+  lang,
+  copied,
+  onRetry,
+  onNextChapter,
+  onHome,
+  onShare,
+}: {
+  result: RunResult;
+  rewards: RunRewards;
+  profile: Profile;
+  t: TFunc;
+  lang: Language;
+  copied: boolean;
+  onRetry: () => void;
+  onNextChapter: () => void;
+  onHome: () => void;
+  onShare: () => void;
+}) {
+  const victory = result.victory;
+  const endless = result.mode === "endless";
+  const chapter = result.chapterId ? CHAPTERS[result.chapterId] : undefined;
+  const eyebrow = victory
+    ? t("result.eyebrowVictory")
+    : endless
+      ? t("result.eyebrowEndless")
+      : t("result.eyebrowDefeat");
+  const title = victory
+    ? t("result.titleVictory")
+    : endless
+      ? t("result.titleEndless")
+      : t("result.titleDefeat");
+  const text = victory
+    ? t("result.textVictory")
+    : endless
+      ? t("result.textEndless")
+      : t("result.textDefeat");
+  const item = rewards.itemDrop ? ITEMS[rewards.itemDrop] : null;
+  const gear = rewards.gearDrop;
+  const gearDef = gear ? GEARS[gear.defId] : undefined;
+  const hero = rewards.unlockedCharacter
+    ? CHARACTERS[rewards.unlockedCharacter]
+    : null;
+  const nextCh = rewards.nextChapterId
+    ? CHAPTERS[rewards.nextChapterId]
+    : undefined;
+  const showNext = victory && result.mode === "story" && Boolean(nextCh);
+  const best =
+    profile.bestTimes[`${result.mode}:${result.chapterId ?? result.mapId}`] ?? 0;
+
+  return (
+    <section className="thin-scroll absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#020908]/78 px-3 py-5 backdrop-blur-[3px] sm:items-center sm:px-4 sm:py-6">
+      <div
+        className={`anim-pop-in relative my-auto w-full max-w-2xl overflow-hidden rounded-3xl border p-5 text-center shadow-[0_30px_90px_rgba(0,0,0,0.65)] sm:p-7 ${
+          victory
+            ? "border-[#f2c14e]/50 bg-gradient-to-b from-[#2a2109] via-[#101b14] to-[#06100d]"
+            : "border-[#b3261e]/40 bg-gradient-to-b from-[#1f0d0c] via-[#0d1613] to-[#050c0b]"
+        }`}
+      >
+        <div
+          className={`pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent to-transparent ${
+            victory ? "via-[#ffe6a3]" : "via-[#ff7a5c]/70"
+          }`}
+        />
+
+        <p className="font-condensed text-sm uppercase tracking-[0.42em] text-[#f2c14e]/85">
+          {eyebrow}
+        </p>
+        <h2
+          className={`mt-1.5 font-display text-4xl font-black uppercase leading-[1.02] sm:text-5xl ${
+            victory
+              ? "bg-gradient-to-b from-[#fff3c4] via-[#f2c14e] to-[#c47b1e] bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(242,193,78,0.25)]"
+              : "text-[#ffd9c9]"
+          }`}
+        >
+          {title}
+        </h2>
+        <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#f4ead2]/75">
+          {text}
+        </p>
+
+        {victory && chapter && (
+          <div className="thin-scroll mx-auto mt-3 max-h-36 max-w-lg overflow-y-auto rounded-2xl border border-[#f2c14e]/20 bg-black/25 p-3.5 text-left">
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
+              {t("result.outroTitle")}
+            </p>
+            <div className="mt-1.5 space-y-2 text-[13px] leading-relaxed text-[#f4ead2]/80">
+              {chapter.outroL.map((p, i) => (
+                <p key={i}>{loc(p, lang)}</p>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+          <Stat label={t("result.statTime")} value={formatTime(result.time)} accent />
+          <Stat label={t("result.statLevel")} value={`Lv ${result.level}`} />
+          <Stat label={t("result.statKills")} value={String(result.kills)} />
+          <Stat label={t("result.statDamage")} value={formatCompact(result.damageDealt)} />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+          {result.revived && (
+            <span className="rounded-full border border-[#ffe6a3]/30 bg-[#f2c14e]/10 px-2.5 py-1 text-[11px] font-semibold text-[#ffe6a3]">
+              {t("result.revived")}
+            </span>
+          )}
+          {result.weapons.map((w) => (
+            <span
+              key={w.id}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-[#f4ead2]/80"
+            >
+              {loc(WEAPONS[w.id].nameL, lang)}
+              {w.level > 1 ? ` · Lv ${w.level}` : ""}
+            </span>
+          ))}
+        </div>
+
+        {/* Rewards */}
+        <div className="mt-4 rounded-2xl border border-[#f2c14e]/25 bg-black/30 p-3.5 text-left sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#f2c14e]/80">
+              {t("result.rewards")}
+            </p>
+            <p className="font-condensed text-2xl leading-none tracking-wide text-[#ffe6a3]">
+              +{rewards.totalGold}{" "}
+              <span className="text-sm tracking-[0.14em] text-[#f4ead2]/60">
+                {t("common.gold")}
+              </span>
+            </p>
+          </div>
+          {(rewards.bonusGold > 0 || rewards.duplicateGold > 0) && (
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#f4ead2]/60">
+              <span>
+                {t("result.goldBase")}: +{rewards.baseGold}
+              </span>
+              {rewards.bonusGold > 0 && (
+                <span>
+                  {t("result.goldBonus")}: +{rewards.bonusGold}
+                </span>
+              )}
+              {rewards.duplicateGold > 0 && (
+                <span>
+                  {t("result.goldDuplicate")}: +{rewards.duplicateGold}
+                </span>
+              )}
+            </div>
+          )}
+          {rewards.chapterFirstClear && (
+            <span className="mt-2 inline-flex rounded-full bg-[#f2c14e]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
+              {t("result.firstClear")}
+            </span>
+          )}
+
+          {item && (
+            <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#7ee0a8]/30 bg-[#7ee0a8]/[0.07] p-2.5">
+              <Image
+                src={item.art}
+                alt=""
+                width={56}
+                height={56}
+                unoptimized
+                className="h-14 w-14 shrink-0 rounded-lg object-cover"
+              />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a9f2c8]">
+                  {t("result.itemFound", { item: loc(item.nameL, lang) })}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
+                  {loc(item.descL, lang)}
+                </p>
+              </div>
+            </div>
+          )}
+          {gear && gearDef && (
+            <div
+              className={`gear-frame mt-3 flex items-center gap-3 rounded-xl bg-[#081410] p-2.5 ${
+                gear.rarity >= 6 ? "gear-r6" : `gear-r${gear.rarity}`
+              }`}
+            >
+              <Image
+                src={gearDef.art}
+                alt=""
+                width={56}
+                height={56}
+                unoptimized
+                className="h-14 w-14 shrink-0 rounded-lg object-cover"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
+                  {t("result.gearFound", { name: loc(gearDef.nameL, lang) })}
+                </p>
+                <p
+                  className={`font-condensed text-base leading-none tracking-wider rarity-t${gear.rarity}`}
+                >
+                  {rarityLabel(gear.rarity, lang)} ·{" "}
+                  {gearSlotName(gearDef.slot, lang)}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
+                  {describeGear(gear, lang)}
+                </p>
+              </div>
+            </div>
+          )}
+          {hero && (
+            <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#f2c14e]/30 bg-[#f2c14e]/[0.07] p-2.5">
+              <Image
+                src={hero.art}
+                alt=""
+                width={56}
+                height={56}
+                unoptimized
+                className="h-14 w-14 shrink-0 rounded-lg object-cover"
+              />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
+                  {t("result.heroUnlocked", { name: loc(hero.nameL, lang) })}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
+                  {loc(hero.perkL, lang)}
+                </p>
+              </div>
+            </div>
+          )}
+          {nextCh && rewards.chapterFirstClear && (
+            <p className="mt-2.5 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-[#ffe6a3]/90">
+              {t("result.chapterUnlocked", {
+                name: `${t("story.chapterLabel", { n: nextCh.index })} · ${loc(nextCh.titleL, lang)}`,
+              })}
+            </p>
+          )}
+        </div>
+
+        <p className="mt-3 text-[11px] text-[#f4ead2]/45">
+          {t("result.bestLine", {
+            best: formatTime(best),
+            runs: profile.totalRuns,
+            wins: profile.totalWins,
+          })}
+        </p>
+
+        <div className="mt-4 flex flex-col items-center justify-center gap-2.5 sm:flex-row sm:flex-wrap">
+          {showNext ? (
+            <>
+              <button
+                type="button"
+                onClick={onNextChapter}
+                className="btn-gold-sm w-full sm:w-auto"
+              >
+                <SwordsIcon className="h-4 w-4" />
+                {t("result.nextChapter")}
+                <ArrowRightIcon className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="btn-ghost-sm w-full sm:w-auto"
+              >
+                <RestartIcon className="h-4 w-4" />
+                {t("result.replay")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="btn-gold-sm w-full sm:w-auto"
+            >
+              <RestartIcon className="h-4 w-4" />
+              {victory ? t("result.replay") : t("result.retry")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onShare}
+            className="btn-ghost-sm w-full sm:w-auto"
+          >
+            {copied ? (
+              <CheckIcon className="h-4 w-4 text-[#7ee0a8]" />
+            ) : (
+              <ShareIcon className="h-4 w-4" />
+            )}
+            {copied ? t("result.copied") : t("result.share")}
+          </button>
+          <button type="button" onClick={onHome} className="btn-link">
+            {t("result.home")}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

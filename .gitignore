@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local TTS model cache and temp voice files (regenerate with scripts/gen_voice.py)
+scripts/_models/
+scripts/_voice_tmp/
+
+# ElevenLabs voice key
+.env.local
+scripts/_vo_backup/
