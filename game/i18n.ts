@@ -45,6 +45,10 @@ const en = {
   "title.heroesMeta": "{unlocked}/{total} heroes",
   "title.relicsMeta": "{owned}/{total} relics",
   "title.enemiesMeta": "{n} creatures",
+  "title.nameLabel": "Babaylan name",
+  "title.namePlaceholder": "Enter your name…",
+  "title.localSave": "Saved on this device only",
+  "title.localSaveOff": "Local storage unavailable — progress won't be kept",
 
   "story.eyebrow": "Story Mode",
   "story.title": "Kabanata ng Gabi",
@@ -260,6 +264,10 @@ const tl: Record<UIKey, string> = {
   "title.heroesMeta": "{unlocked}/{total} bayani",
   "title.relicsMeta": "{owned}/{total} relikya",
   "title.enemiesMeta": "{n} nilalang",
+  "title.nameLabel": "Pangalan ng babaylan",
+  "title.namePlaceholder": "Isulat ang pangalan…",
+  "title.localSave": "Naka-save lamang sa device na ito",
+  "title.localSaveOff": "Hindi available ang local storage — hindi mase-save ang progreso",
 
   "story.eyebrow": "Kuwento",
   "story.title": "Kabanata ng Gabi",

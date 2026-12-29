@@ -1210,6 +1210,11 @@ function ResultOverlay({
         >
           {title}
         </h2>
+        {profile.playerName && (
+          <p className="mt-1.5 font-display text-xs font-bold uppercase tracking-[0.34em] text-[#ffe6a3]/85">
+            — {profile.playerName} —
+          </p>
+        )}
         <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#f4ead2]/75">
           {text}
         </p>

@@ -34,6 +34,8 @@ export interface Profile {
   version: 3;
   language: Language;
   muted: boolean;
+  /** Player-chosen call sign, stored on this device only. */
+  playerName: string;
   gold: number;
   ownedItems: ItemId[];
   unlockedCharacters: CharacterId[];
@@ -50,10 +52,23 @@ export interface Profile {
 const STORAGE_KEY = "anito-profile-v2";
 const LEGACY_KEY = "anito-gabi-ng-aswang-v1";
 
+export const MAX_PLAYER_NAME = 20;
+
+/** Trim, collapse whitespace, strip control characters and cap the length. */
+export function sanitizePlayerName(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_PLAYER_NAME);
+}
+
 export const DEFAULT_PROFILE: Profile = {
   version: 3,
   language: "en",
   muted: false,
+  playerName: "",
   gold: 0,
   ownedItems: [],
   unlockedCharacters: ["babaylan"],
@@ -171,6 +186,7 @@ function read(): Profile {
         ...DEFAULT_PROFILE,
         ...p,
         version: 3,
+        playerName: sanitizePlayerName(p.playerName),
         ownedItems: ITEM_ORDER.filter((id) =>
           p.ownedItems?.includes(id as ItemId),
         ),
@@ -239,6 +255,32 @@ export function setMuted(muted: boolean) {
   const p = read();
   if (p.muted === muted) return;
   write({ ...p, muted });
+}
+
+/**
+ * Save the player's name into the local profile (localStorage on this device
+ * only — nothing leaves the browser). Returns the cleaned name.
+ */
+export function setPlayerName(name: string): string {
+  const clean = sanitizePlayerName(name);
+  const p = read();
+  if (p.playerName !== clean) {
+    write({ ...p, playerName: clean });
+  }
+  return clean;
+}
+
+/** True when the browser allows persistence (localStorage usable). */
+export function canPersistLocally(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const probe = "__anito_probe__";
+    window.localStorage.setItem(probe, "1");
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -145,9 +145,20 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
     leaves, low pad, crickets, distant askal barks, night birds, wind chimes
     and fire embers; Gubat gets canopy wind with LFO, insects, far-off owl,
     dripping water, frog croaks, gusts and distant thunder (pauses with game).
+- **Player name & device-local saves** — the title screen has a *Babaylan
+  name* nameplate under the logo (EN/TL labels, placeholder, 20-character
+  limit, whitespace/control-character cleanup). The name is written to the
+  local profile immediately (short autosave debounce, Enter/blur commit,
+  Escape cancels) and shown on the result screen. A "Saved on this device
+  only" note under the field (which warns if `localStorage` is unavailable)
+  makes it clear that the name, gold, relics, heroes, gear, chapters, best
+  times and settings live only in this browser's `localStorage` — there is no
+  account, server or network sync, and reloading or reopening the browser
+  restores everything.
 - **Progression data** — profile v3 stored in `localStorage` (gold, relics,
   unlocked heroes, completed chapters, best times, hero levels, gear inventory,
-  equipped gear, language, mute) with automatic migration from v2/v1 saves.
+  equipped gear, language, mute, player name) with automatic migration from
+  older saves and cross-tab sync via the `storage` event.
 
 ## Controls
 
