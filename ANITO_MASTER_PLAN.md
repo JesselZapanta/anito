@@ -286,3 +286,14 @@ Filipino folklore survival game:
   engine mid-iteration projectile clear crash at boss kill (victory now reaches
   the result screen — verified with a full 2:20 victory on 667×375). Added
   `?touch=1` QA override. tsc/lint/583 tests/build pass.
+- **2026-12-30 — Follow-up 4 (multi-touch on real mobile)**: Reworked
+  multi-touch so it no longer depends on a second `pointerdown`/`click` while
+  pointer capture is active: `TouchJoystick` now tracks its pointer via window
+  `pointermove` / `pointerup` / `pointercancel` listeners (capture removed);
+  Dodge / Active / Ultimate are handled by a document-level non-passive
+  `touchstart` listener (plus `pointerdown` for mouse/pen/touch-less browsers)
+  and trigger immediately per finger. Verified with synthetic pointer drag +
+  native `TouchEvent` injections: joystick stayed at `translate(45px, 8px)`
+  while Active started cooldown, Dodge spent stamina (100% → 72%) and Ultimate
+  accepted input; releasing the joystick reset it to `translate(0px, 0px)`.
+  tsc/lint/build pass.

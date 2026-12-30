@@ -284,6 +284,37 @@ export default function AnitoGame() {
     if (phase !== "playing") engineRef.current?.setJoystick(0, 0);
   }, [phase]);
 
+  // Multi-touch action buttons: native touchstart (non-passive) fires Dodge /
+  // Active / Ultimate for every new finger, even while the joystick is being
+  // dragged. Pointer events alone are unreliable for a second touch on some
+  // mobile browsers; this path keeps the two thumbs fully independent.
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const onTouchStart = (e: TouchEvent) => {
+      let acted = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        let el = (touch.target as Element | null)?.closest?.(
+          "[data-hud-action]",
+        ) as HTMLElement | null;
+        if (!el) {
+          const at = document.elementFromPoint(touch.clientX, touch.clientY);
+          el = at?.closest?.("[data-hud-action]") as HTMLElement | null;
+        }
+        if (!el) continue;
+        const action = el.dataset.hudAction;
+        if (action === "dodge") engineRef.current?.tryDodge();
+        else if (action === "active") engineRef.current?.useActive();
+        else if (action === "ultimate") engineRef.current?.useUltimate();
+        else continue;
+        acted = true;
+      }
+      if (acted) e.preventDefault();
+    };
+    document.addEventListener("touchstart", onTouchStart, { passive: false });
+    return () => document.removeEventListener("touchstart", onTouchStart);
+  }, [phase]);
+
   const launchRun = useCallback((cfg: RunConfig) => {
     const eng = engineRef.current;
     if (!eng) return;
@@ -935,8 +966,10 @@ function Hud({
         <div className="pointer-events-none absolute bottom-5 right-3 z-30 flex items-end gap-2 sm:right-5 sm:gap-2.5">
           <button
             type="button"
+            data-hud-action="dodge"
             onPointerDown={(e) => {
-              if (e.pointerType === "mouse" && e.button !== 0) return;
+              if (e.pointerType === "touch" && "ontouchstart" in window) return;
+              if (e.button !== 0) return;
               e.preventDefault();
               e.stopPropagation();
               onDodge();
@@ -962,8 +995,10 @@ function Hud({
           </button>
           <button
             type="button"
+            data-hud-action="active"
             onPointerDown={(e) => {
-              if (e.pointerType === "mouse" && e.button !== 0) return;
+              if (e.pointerType === "touch" && "ontouchstart" in window) return;
+              if (e.button !== 0) return;
               e.preventDefault();
               e.stopPropagation();
               onActive();
@@ -1010,8 +1045,10 @@ function Hud({
           </button>
           <button
             type="button"
+            data-hud-action="ultimate"
             onPointerDown={(e) => {
-              if (e.pointerType === "mouse" && e.button !== 0) return;
+              if (e.pointerType === "touch" && "ontouchstart" in window) return;
+              if (e.button !== 0) return;
               e.preventDefault();
               e.stopPropagation();
               onUltimate();
@@ -1081,16 +1118,29 @@ function TouchJoystick({
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const activeId = useRef<number | null>(null);
+  const onMoveRef = useRef(onMove);
+  const onEndRef = useRef(onEnd);
 
-  const update = (e: ReactPointerEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    onMoveRef.current = onMove;
+    onEndRef.current = onEnd;
+  }, [onMove, onEnd]);
+
+  const resetJoystick = useCallback(() => {
+    activeId.current = null;
+    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
+    onEndRef.current();
+  }, []);
+
+  const update = useCallback((clientX: number, clientY: number) => {
     const base = baseRef.current;
     const knob = knobRef.current;
     if (!base || !knob) return;
     const rect = base.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
     const max = rect.width / 2 - 20;
     const d = Math.hypot(dx, dy);
     if (d > max) {
@@ -1098,36 +1148,50 @@ function TouchJoystick({
       dy = (dy / d) * max;
     }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    onMove(dx / max, dy / max);
-  };
+    onMoveRef.current(dx / max, dy / max);
+  }, []);
+
+  // Track the joystick's pointer on window instead of using pointer capture, so
+  // a second thumb on Dodge / Active / Ultimate is never affected and the
+  // joystick keeps tracking even if the thumb slides outside the pad.
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      if (activeId.current !== e.pointerId) return;
+      if (e.cancelable) e.preventDefault();
+      update(e.clientX, e.clientY);
+    };
+    const up = (e: PointerEvent) => {
+      if (activeId.current !== e.pointerId) return;
+      resetJoystick();
+    };
+    const blur = () => {
+      if (activeId.current !== null) resetJoystick();
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", blur);
+      if (activeId.current !== null) resetJoystick();
+    };
+  }, [resetJoystick, update]);
 
   const handleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (activeId.current !== null) return;
     activeId.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    update(e);
-  };
-
-  const handleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (activeId.current !== e.pointerId) return;
-    update(e);
-  };
-
-  const handleUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (activeId.current !== e.pointerId) return;
-    activeId.current = null;
-    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
-    onEnd();
+    if (e.cancelable) e.preventDefault();
+    update(e.clientX, e.clientY);
   };
 
   return (
     <div
       ref={baseRef}
       onPointerDown={handleDown}
-      onPointerMove={handleMove}
-      onPointerUp={handleUp}
-      onPointerCancel={handleUp}
-      className="pointer-events-auto relative flex h-40 w-40 touch-none items-center justify-center rounded-full border border-[#f2c14e]/35 bg-black/40 shadow-[inset_0_0_34px_rgba(0,0,0,0.65),0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-sm"
+      className="pointer-events-auto relative flex h-40 w-40 touch-none select-none items-center justify-center rounded-full border border-[#f2c14e]/35 bg-black/40 shadow-[inset_0_0_34px_rgba(0,0,0,0.65),0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-sm"
       aria-label="Movement joystick"
     >
       <span className="pointer-events-none absolute text-[9px] font-bold uppercase tracking-[0.3em] text-[#f2c14e]/45">

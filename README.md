@@ -187,10 +187,11 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   and game-over/victory pins its action bar at the bottom while only the
   reward details scroll inside their own pane — players never scroll to reach
   Play Again / Next Chapter / Retry.
-- **True multi-touch combat**: the joystick, Dodge, Active skill and Ultimate
-  use independent pointer IDs; action buttons fire on `pointerdown` with
-  `touch-action: none`, so holding the joystick with one thumb while tapping
-  dodge/skills/ultimate with the other works simultaneously. (`?touch=1`
+- **True multi-touch combat**: the joystick tracks its pointer on `window`
+  (no pointer capture) and Dodge, Active skill and Ultimate listen to native
+  non-passive `touchstart` events as well as `pointerdown`, so holding and
+  dragging the joystick with one thumb while tapping dodge/skills/ultimate with
+  the other works simultaneously in mobile Safari and Chrome. (`?touch=1`
   forces the touch joystick on desktop for QA.)
 - **Victory crash fixed**: clearing a boss inside the projectile update loop
   could empty the shot list mid-iteration and freeze the game before the
