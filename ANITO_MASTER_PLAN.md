@@ -83,9 +83,13 @@ Filipino folklore survival game:
   regions, seen enemies, lifetime stats, achievement auto-completion/rewards,
   `recordRun` for 108 stories + main chapters + exploration + endless.
 - **UI**:
-  - `TitleScreen` — 7 illustrated plaques (Story, Alamat, Mapa, Endless, Heroes,
-    Tindahan, Bestiary), keyboard 1–7.
-  - `StoryLibraryScreen` (`components/StoryLibrary.tsx`) — Alamat library.
+  - `TitleScreen` — 6 illustrated plaques (Story Mode, Mapa, Endless, Heroes,
+    Tindahan, Bestiary), keyboard 1–6; Story plaque shows the next unfinished
+    chapter/tale and prologue progress pips.
+  - `StoryLibraryScreen` (`components/StoryLibrary.tsx`) — combined Story Mode:
+    the 4 prologue chapters (Prologue filter) and the 108 Alamat tales in one
+    library, search/filter/pagination and one shared detail panel. The separate
+    Alamat plaque and the old 4-card StoryScreen were removed.
   - `WorldMapScreen` (`components/WorldMap.tsx`) — interactive PH map.
   - `CodexScreen` (`components/Menus.tsx`) — Bestiary (146, filters/search/detail
     modal/locked unseen) + Achievements (44 with progress).
@@ -138,8 +142,8 @@ Filipino folklore survival game:
 - [x] Shop overhaul (64 items, filters, loadout, upgrade, hero roster, forge, mastery)
 
 ### M4 — UI screens — DONE
-- [x] Title with 7 plaques + responsive 4-column desktop command bar / mobile grid
-- [x] Story Library (Alamat)
+- [x] Title with 6 plaques + responsive desktop command bar / mobile grid
+- [x] Story Mode (combined 4 prologue chapters + 108 Alamat tales in one screen)
 - [x] Interactive PH map (zoom/pan/pinch/click, labels, landmarks, progress, region panel)
 - [x] Codex (Bestiary + Achievements)
 - [x] Character Hall (24 heroes + kit + lore)
@@ -250,3 +254,9 @@ Filipino folklore survival game:
   bugs found in audits/tests (sets, ambush class, min-width overflow, labels,
   pacing), rebuilt and QA'd in browser desktop+mobile including a full boss
   victory E2E, updated README + master plan.
+- **2026-12-30 — Follow-up**: Combined **Alamat into Story Mode** — removed the
+  separate Alamat title plaque and the old 4-card StoryScreen; `StoryLibraryScreen`
+  now merges the 4 prologue chapters (Prologue filter) with the 108 Alamat tales
+  (112 total, shared filters/search/detail panel). Title has 6 plaques (keys
+  1–6), Story plaque shows next unfinished chapter/tale. Map "open stories" now
+  routes to Story Mode. Verified with tsc, lint, tests, build and browser QA.

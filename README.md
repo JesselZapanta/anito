@@ -40,19 +40,23 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 
 ## Features
 
-### Stories — Alamat
-- **108 unique tales** written from published Philippine folklore collections:
+### Story Mode — Prologue + Alamat (one combined screen)
+- **112 playable tales in one place**: the 4-chapter prologue (*Kabanata*) and the
+  108 **Alamat** folklore tales are now combined inside the single Story Mode
+  screen — there is no separate Alamat menu plaque.
+- **108 unique Alamat tales** written from published Philippine folklore collections:
   each has a title, act, region, cultural community, difficulty, setting, intro,
   narrative, supernatural threat, featured characters, objectives, encounters,
   boss, rewards, ending and folklore references.
 - **Acts**: *Toward the First Dawn*, *Sea and Spirit*, *Heart of the Forest*,
-  *Fire and Tide*, *The Midnight Hour*, *The Breaking Dawn*.
-- Every story is **playable**: the engine builds a wave timeline from its
+  *Fire and Tide*, *The Midnight Hour*, *The Breaking Dawn* — plus a
+  **Prologue** filter for the original four chapters.
+- Every tale is **playable**: the engine builds a wave timeline from its
   encounters and spawns its boss at the end. First clears grant gold, gear,
   12 milestone relics and 8 story-unlocked heroes.
-- **Alamat screen**: search, act / region / difficulty filters, pagination,
-  full detail panel, hero picker, "View on Mapa".
-- The original 4-chapter Story Mode remains as the prologue arc.
+- **Story Mode screen**: search, act / Prologue / region / difficulty filters,
+  pagination, one shared detail panel (narrative, objectives, encounters, boss,
+  rewards, references), hero picker and "View on Mapa".
 
 ### Interactive Philippine map — Mapa
 - Geographically accurate archipelago built from **PSA/PSGC regional boundary
@@ -169,7 +173,7 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 | Mute | `M` | Speaker buttons |
 | Fullscreen | Fullscreen buttons | Title/menu buttons, HUD |
 | Language | `EN | TL` buttons | same |
-| Menu quick nav | Arrows/WASD + `Enter` or `1–7` | Tap plaques |
+| Menu quick nav | Arrows/WASD + `Enter` or `1–6` | Tap plaques |
 | Retry on result | `Enter` | Tap Try Again |
 
 ## Project structure
@@ -179,9 +183,10 @@ app/                     layout, page, globals.css (Tailwind v4 theme + animatio
 components/
   AnitoGame.tsx          root state, engine mount, HUD, skill buttons, touch joystick,
                          voice subtitles, level-up/pause/results overlays, routing
-  Menus.tsx              Title, Story (4 chapters), Endless, Shop (Items/Heroes/Panday+Mastery),
+  Menus.tsx              Title, Endless, Shop (Items/Heroes/Panday+Mastery),
                          Character Hall, Codex (Bestiary + Achievements)
-  StoryLibrary.tsx       Alamat — 108-story library with filters, pagination & detail panel
+  StoryLibrary.tsx       Story Mode — combined 4 prologue chapters + 108 Alamat tales
+                         with filters, pagination & shared detail panel
   WorldMap.tsx           Interactive PH map — pan/zoom/pinch, regions, folklore, tales
   icons.tsx              inline SVG UI + upgrade icons
 game/

@@ -37,6 +37,7 @@ import {
   describeItem,
   enemyArt,
   gearSlotName,
+  getChapterDef,
   heroUpgradeCost,
   itemRarityLabel,
   itemSlotName,
@@ -59,7 +60,6 @@ import {
   activeItemSets,
   achievementProgress,
   bestKeyForEndless,
-  bestKeyForStory,
   canPersistLocally,
   equipGear,
   equipItem,
@@ -69,7 +69,6 @@ import {
   getHeroLevel,
   getItemLevel,
   getWeaponMastery,
-  isChapterUnlocked,
   isCharacterUnlocked,
   isGearEquipped,
   isMapUnlocked,
@@ -339,7 +338,6 @@ export function HeroPicker({
 
 type TitleScreenId =
   | "story"
-  | "alamat"
   | "mapa"
   | "endless"
   | "characters"
@@ -348,7 +346,6 @@ type TitleScreenId =
 
 const TITLE_ORDER: readonly TitleScreenId[] = [
   "story",
-  "alamat",
   "mapa",
   "endless",
   "characters",
@@ -574,13 +571,16 @@ export function TitleScreen(
     }, 550);
   };
 
-  const done = profile.completedChapters.length;
-  const storyDone = STORY_ORDER.filter((id) => profile.completedChapters.includes(id)).length;
   const regionsFound = profile.discoveredRegions.length;
-  const nextId = CHAPTER_ORDER.find(
+  const nextMainId = CHAPTER_ORDER.find(
     (id) => !profile.completedChapters.includes(id),
   );
-  const nextChapter = nextId ? CHAPTERS[nextId] : undefined;
+  const nextChapter = nextMainId ? CHAPTERS[nextMainId] : undefined;
+  const nextStoryId = nextMainId
+    ? undefined
+    : STORY_ORDER.find((id) => !profile.completedChapters.includes(id));
+  const nextStoryChapter = nextStoryId ? getChapterDef(nextStoryId) : undefined;
+  const allTalesDone = !nextChapter && !nextStoryChapter;
   const endlessBest = profile.bestTimes[bestKeyForEndless("baryo")] ?? 0;
   const heroesUnlocked = CHARACTER_ORDER.filter((id) =>
     isCharacterUnlocked(id, profile),
@@ -598,16 +598,13 @@ export function TitleScreen(
       label: t("title.story"),
       sub: nextChapter
         ? `${t("story.chapterLabel", { n: nextChapter.index })} · ${loc(nextChapter.titleL, lang)}`
-        : t("story.completed"),
+        : nextStoryChapter
+          ? `#${nextStoryChapter.index} · ${loc(nextStoryChapter.titleL, lang)}`
+          : allTalesDone
+            ? t("story.completed")
+            : t("story.eyebrow"),
       desc: t("title.storyDesc"),
       art: "/art/map-baryo.svg",
-    },
-    {
-      id: "alamat",
-      label: t("title.alamat"),
-      sub: t("alamat.progress", { done: storyDone, total: STORY_ORDER.length }),
-      desc: t("title.alamatDesc"),
-      art: "/art/maps/map-bundok.svg",
     },
     {
       id: "mapa",
@@ -740,7 +737,7 @@ export function TitleScreen(
         move(next, menuHasFocus());
         return;
       }
-      if (/^[1-7]$/.test(e.key)) {
+      if (/^[1-6]$/.test(e.key)) {
         const idx = Number(e.key) - 1;
         move(idx, false);
         onOpen(TITLE_ORDER[idx]);
@@ -1203,8 +1200,11 @@ export function TitleScreen(
                         <span className="plaque-bottomline">
                           <span className="plaque-label">{item.label}</span>
                           <span className="plaque-pips" aria-hidden="true">
-                            {CHAPTER_ORDER.map((id, pi) => (
-                              <i key={id} data-done={pi < done} />
+                            {CHAPTER_ORDER.map((id) => (
+                              <i
+                                key={id}
+                                data-done={profile.completedChapters.includes(id)}
+                              />
                             ))}
                           </span>
                         </span>
@@ -1243,238 +1243,6 @@ export function TitleScreen(
         </div>
       </div>
     </section>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  STORY SCREEN                                                       */
-/* ------------------------------------------------------------------ */
-
-export function StoryScreen(
-  props: MenuChromeProps & {
-    onBack: () => void;
-    selectedChapter: string;
-    onSelectChapter: (id: string) => void;
-    selectedChar: CharacterId;
-    onSelectChar: (id: CharacterId) => void;
-    onStart: (chapterId: string, charId: CharacterId) => void;
-  },
-) {
-  const {
-    t,
-    lang,
-    profile,
-    onBack,
-    selectedChapter,
-    onSelectChapter,
-    selectedChar,
-    onSelectChar,
-    onStart,
-    ...chrome
-  } = props;
-  const sel = CHAPTERS[selectedChapter] ?? CHAPTERS[CHAPTER_ORDER[0]];
-  const unlocked = isChapterUnlocked(sel.id, profile);
-  const chosenChar: CharacterId = isCharacterUnlocked(selectedChar, profile)
-    ? selectedChar
-    : "babaylan";
-  const done = profile.completedChapters.includes(sel.id);
-
-  return (
-    <MenuFrame bg={MAPS[sel.mapId].art}>
-      <TopBar
-        {...chrome}
-        t={t}
-        lang={lang}
-        profile={profile}
-        onBack={onBack}
-        showGold
-      />
-
-      <header className="mb-5">
-        <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-[#f2c14e]/85">
-          {t("story.eyebrow")}
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-[#fff3c4] sm:text-4xl">
-          {t("story.title")}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#f4ead2]/65">
-          {t("story.sub")}
-        </p>
-      </header>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        {CHAPTER_ORDER.map((id) => {
-          const ch = CHAPTERS[id];
-          const open = isChapterUnlocked(id, profile);
-          const complete = profile.completedChapters.includes(id);
-          const active = id === sel.id;
-          const best = profile.bestTimes[bestKeyForStory(id)] ?? 0;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelectChapter(id)}
-              className={`group relative flex overflow-hidden rounded-2xl border text-left transition ${
-                active
-                  ? "border-[#f2c14e] bg-[#f2c14e]/[0.07] shadow-[0_0_36px_rgba(242,193,78,0.14)]"
-                  : "border-white/10 bg-black/35 hover:border-[#f2c14e]/45"
-              }`}
-            >
-              <div className="relative h-auto w-28 shrink-0 overflow-hidden sm:w-44">
-                <Image
-                  src={MAPS[ch.mapId].art}
-                  alt=""
-                  fill
-                  unoptimized
-                  sizes="200px"
-                  className={`object-cover transition duration-500 ${
-                    open ? "group-hover:scale-105" : "opacity-50 grayscale"
-                  }`}
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#04100d]/75" />
-              </div>
-              <div className="flex min-h-[118px] flex-1 flex-col p-3.5 sm:p-4">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em]">
-                  <span className="text-[#f2c14e]/85">
-                    {t("story.chapterLabel", { n: ch.index })}
-                  </span>
-                  {complete ? (
-                    <span className="rounded-full bg-[#2f8a62]/30 px-2 py-0.5 text-[#a9f2c8]">
-                      {t("story.completed")}
-                    </span>
-                  ) : !open ? (
-                    <span className="flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[#f4ead2]/55">
-                      <LockIcon className="h-3 w-3" />
-                      {t("story.locked")}
-                    </span>
-                  ) : null}
-                </div>
-                <h2 className="mt-1 font-display text-lg font-extrabold text-[#fff3d6] sm:text-xl">
-                  {loc(ch.titleL, lang)}
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/65">
-                  {loc(ch.objectiveL, lang)}
-                </p>
-                {best > 0 && (
-                  <p className="mt-auto pt-2 font-condensed text-sm tracking-wider text-[#f2c14e]/75">
-                    {t("story.best")}: {fmtTime(best)}
-                  </p>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="min-w-0 rounded-3xl border border-white/10 bg-black/40 p-5 backdrop-blur-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
-            {t("story.prologue")}
-          </p>
-          <h3 className="mt-1 font-display text-xl font-extrabold text-[#fff3d6]">
-            {loc(sel.titleL, lang)}
-          </h3>
-          <div className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-[#f4ead2]/80 sm:text-sm">
-            {sel.introL.map((p, i) => (
-              <p key={i}>{loc(p, lang)}</p>
-            ))}
-          </div>
-
-          <div className="mt-4 border-t border-white/10 pt-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/75">
-              {t("story.rewards")}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <span className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 py-1.5 pl-2.5 pr-3 text-xs text-[#fff3d6]">
-                <CoinIcon className="h-4 w-4 text-[#f2c14e]" />
-                {t("story.rewardGold", { gold: sel.rewards.gold })}
-              </span>
-              {sel.rewards.itemId && (
-                <span className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 py-1.5 pl-1.5 pr-3 text-xs text-[#fff3d6]">
-                  <Image
-                    src={ITEMS[sel.rewards.itemId].art}
-                    alt=""
-                    width={28}
-                    height={28}
-                    unoptimized
-                    className="h-7 w-7 rounded-lg object-cover"
-                  />
-                  <span>
-                    {t("story.rewardItem")}:{" "}
-                    {loc(ITEMS[sel.rewards.itemId].nameL, lang)}
-                  </span>
-                </span>
-              )}
-              {sel.rewards.characterId && (
-                <span className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 py-1.5 pl-1.5 pr-3 text-xs text-[#fff3d6]">
-                  <Image
-                    src={CHARACTERS[sel.rewards.characterId].art}
-                    alt=""
-                    width={28}
-                    height={28}
-                    unoptimized
-                    className="h-7 w-7 rounded-lg object-cover"
-                  />
-                  <span>
-                    {t("story.rewardHero")}:{" "}
-                    {loc(CHARACTERS[sel.rewards.characterId].nameL, lang)}
-                  </span>
-                </span>
-              )}
-              {sel.rewards.gearReward && (
-                <span className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 py-1.5 pl-1.5 pr-3 text-xs text-[#fff3d6]">
-                  <Image
-                    src="/art/gear-korona.svg"
-                    alt=""
-                    width={28}
-                    height={28}
-                    unoptimized
-                    className="h-7 w-7 rounded-lg object-cover"
-                  />
-                  <span>
-                    {t("story.rewardGear", {
-                      rarity: rarityLabel(sel.rewards.gearReward, lang),
-                    })}
-                  </span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          {!unlocked && (
-            <p className="mt-4 rounded-xl border border-[#f2c14e]/20 bg-[#f2c14e]/[0.06] px-3 py-2 text-xs text-[#ffe6a3]/85">
-              {t("story.lockedHint")}
-            </p>
-          )}
-        </div>
-
-        <div className="min-w-0 rounded-3xl border border-white/10 bg-black/40 p-5 backdrop-blur-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
-            {t("story.chooseHero")}
-          </p>
-          <div className="mt-3">
-            <HeroPicker
-              t={t}
-              lang={lang}
-              profile={profile}
-              selected={chosenChar}
-              onSelect={onSelectChar}
-            />
-          </div>
-          <button
-            type="button"
-            disabled={!unlocked}
-            onClick={() => onStart(sel.id, chosenChar)}
-            className={`mt-4 w-full ${
-              unlocked ? "btn-gold-sm" : "btn-ghost-sm cursor-not-allowed opacity-50"
-            }`}
-          >
-            <SwordsIcon className="h-4 w-4" />
-            {done ? t("story.replay") : t("story.start")}
-          </button>
-        </div>
-      </div>
-    </MenuFrame>
   );
 }
 

@@ -707,7 +707,7 @@ export function WorldMapScreen(
                     onClick={() => onOpenStory(interesting.stories[0]?.id ?? "s001")}
                     className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8bead8] hover:underline"
                   >
-                    {t("title.alamat")} · {t("mapa.stories")}
+                    {t("title.story")} · {t("mapa.stories")}
                     <ArrowRightIcon className="h-3.5 w-3.5" />
                   </button>
                 </div>

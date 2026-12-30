@@ -80,7 +80,6 @@ import {
   CodexScreen,
   EndlessScreen,
   ShopScreen,
-  StoryScreen,
   TitleScreen,
 } from "./Menus";
 import { StoryLibraryScreen } from "./StoryLibrary";
@@ -89,7 +88,6 @@ import { WorldMapScreen } from "./WorldMap";
 type Screen =
   | "title"
   | "story"
-  | "alamat"
   | "mapa"
   | "endless"
   | "characters"
@@ -240,7 +238,7 @@ export default function AnitoGame() {
     const scene: MusicScene =
       screen === "characters" || screen === "codex"
         ? "hall"
-        : screen === "story" || screen === "endless" || screen === "alamat" || screen === "mapa"
+        : screen === "story" || screen === "endless" || screen === "mapa"
           ? "story"
           : screen === "shop"
             ? "shop"
@@ -548,18 +546,6 @@ export default function AnitoGame() {
       )}
 
       {phase === "title" && screen === "story" && (
-        <StoryScreen
-          {...chrome}
-          onBack={() => setScreen("title")}
-          selectedChapter={selectedChapter}
-          onSelectChapter={setSelectedChapter}
-          selectedChar={selectedChar}
-          onSelectChar={setSelectedChar}
-          onStart={startStory}
-        />
-      )}
-
-      {phase === "title" && screen === "alamat" && (
         <StoryLibraryScreen
           {...chrome}
           onBack={() => setScreen("title")}
@@ -581,7 +567,7 @@ export default function AnitoGame() {
           onStart={startStory}
           onOpenStory={(storyId) => {
             setSelectedChapter(storyId);
-            setScreen("alamat");
+            setScreen("story");
           }}
         />
       )}
