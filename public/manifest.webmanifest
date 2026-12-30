@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "ANITO: Gabi ng Aswang",
+  "short_name": "ANITO",
+  "description": "A Filipino folklore survival roguelite. Hold back the creatures of the dark until dawn across 119 Alamat tales, 24 heroes and 146 creatures.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#04100d",
+  "theme_color": "#04100d",
+  "lang": "fil",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

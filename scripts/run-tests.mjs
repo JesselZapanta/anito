@@ -222,6 +222,17 @@ for (const mid of c.MAP_ORDER) {
   const storyBossSet = new Set(c.STORY_SEEDS.map((s) => s.bossId));
   const uncovered = c.BOSS_ENEMY_IDS.filter((b) => !endlessBossSet.has(b) && !storyBossSet.has(b));
   check(uncovered.length === 0, "every boss is reachable via a story or an endless rotation", uncovered);
+  const withoutStory = c.BOSS_ENEMY_IDS.filter((b) => !storyBossSet.has(b));
+  check(withoutStory.length === 0, "every boss now has its own Alamat story", withoutStory);
+  check(c.ACT_ORDER.includes(7) && Boolean(c.ACT_TITLES[7]), "Act VII registered", c.ACT_ORDER);
+  const act7 = c.STORY_SEEDS.filter((s) => s.act === 7);
+  check(act7.length === 11, "Act VII has 11 tales", act7.length);
+  check(uniq(act7.map((s) => s.bossId)), "Act VII bosses are unique");
+  check(act7.every((s) => c.ENEMIES[s.bossId]?.boss === true), "Act VII bosses are boss enemies");
+  check(act7[0].requires === "s108", "Act VII opens after s108", act7[0].requires);
+  for (let i = 1; i < act7.length; i++) {
+    check(act7[i].requires === act7[i - 1].id, "Act VII chain link " + act7[i].id);
+  }
 }
 
 // Assets exist on disk
@@ -246,7 +257,7 @@ check(shapes.length === 17 && regionIds.every((r) => shapes.some((s) => s.id ===
 /* ------------------------------------------------------------------ */
 /*  2. Profile v3 → v4 migration                                       */
 /* ------------------------------------------------------------------ */
-section("Profile v3 → v4 migration");
+section("Profile v3 → v5 migration");
 store.clear();
 store.set(
   "anito-profile-v2",
@@ -269,7 +280,12 @@ store.set(
   }),
 );
 const migrated = p.getProfile();
-check(migrated.version === 4, "migrated profile is version 4");
+check(migrated.version === 5, "migrated profile is version 5");
+check(migrated.musicVolume === 70 && migrated.sfxVolume === 85, "legacy save gets default audio levels", { m: migrated.musicVolume, s: migrated.sfxVolume });
+check(migrated.quality === "high", "legacy save gets high effects quality");
+check(migrated.profileFrame === "habing_daan" && migrated.avatarCharacter === "babaylan", "legacy save gets default frame/avatar", { f: migrated.profileFrame, a: migrated.avatarCharacter });
+check(Array.isArray(migrated.showcaseAchievements) && migrated.showcaseAchievements.length === 0, "legacy save gets empty showcase");
+check(migrated.stats.totalPlaytime === 0, "legacy save playtime starts at 0");
 check(migrated.activeCharacter === "babaylan", "legacy saves default the active hero to babaylan", migrated.activeCharacter);
 check(p.setActiveCharacter("bagani") === true, "setActiveCharacter accepts an unlocked hero");
 check(p.getProfile().activeCharacter === "bagani", "active hero updated in memory");
@@ -400,9 +416,9 @@ check(p.isCharacterUnlocked("mangangaso", p.getProfile()) === true, "recruited h
 check(p.buyCharacter("mangangaso") === false, "no duplicate recruit");
 
 /* ------------------------------------------------------------------ */
-/*  4. Full 108-story campaign simulation via recordRun               */
+/*  4. Full Alamat campaign simulation via recordRun                   */
 /* ------------------------------------------------------------------ */
-section("Story campaign simulation (108 tales)");
+section(`Story campaign simulation (${c.STORY_ORDER.length} tales)`);
 store.clear();
 store.set("anito-profile-v2", JSON.stringify({ version: 4, gold: 0 }));
 reloadProfile();
@@ -456,10 +472,21 @@ for (const sid of c.STORY_ORDER) {
   guard++;
 }
 prof = p.getProfile();
-check(guard === 108, "108 runs simulated");
-check(prof.completedChapters.length === 108, "all 108 tales recorded", prof.completedChapters.length);
+const STORY_TOTAL = c.STORY_ORDER.length;
+check(STORY_TOTAL === 119, "119 Alamat tales in the library", STORY_TOTAL);
+check(guard === STORY_TOTAL, `${STORY_TOTAL} runs simulated`, guard);
+check(prof.completedChapters.length === STORY_TOTAL, "all tales recorded", prof.completedChapters.length);
 check(prof.discoveredRegions.length === 17, "all 17 regions discovered", prof.discoveredRegions.length);
-check(prof.totalWins === 108 && prof.totalRuns === 108, "run/win totals");
+check(prof.totalWins === STORY_TOTAL && prof.totalRuns === STORY_TOTAL, "run/win totals");
+check(prof.stats.totalPlaytime > 0, "playtime accumulated across runs", prof.stats.totalPlaytime);
+check(prof.characterRuns.babaylan === STORY_TOTAL, "character run counts tracked", prof.characterRuns.babaylan);
+check(p.favoriteCharacter(prof) === "babaylan", "favourite character derived from run counts");
+check(p.accountLevelInfo(prof).level >= 15, "full campaign reaches a high account level", p.accountLevelInfo(prof));
+const fullMilestones = p.profileMilestones(prof);
+check(fullMilestones.find((m) => m.def.id === "m_story_all")?.done === true, "story-all milestone completes after every tale");
+check(fullMilestones.find((m) => m.def.id === "m_region_17")?.done === true, "all-regions milestone completes");
+check(fullMilestones.find((m) => m.def.id === "m_level_15")?.done === true, "level 15 milestone completes");
+check(p.unlockedProfileFrames(prof).length === 7, "all profile frames unlocked at campaign level", p.unlockedProfileFrames(prof).length);
 for (const hid of storyHeroes) check(prof.unlockedCharacters.includes(hid), "story hero unlocked after full clear: " + hid);
 check(prof.claimedAchievements.includes("a_story_100"), "100-story achievement unlocked");
 check(prof.claimedAchievements.includes("a_region_17"), "all-regions achievement unlocked");
@@ -509,6 +536,181 @@ check(pr.bestTimes["endless:dagat"] === 320, "endless best key stored", pr.bestT
 check(pr.seenEnemies.length >= 25, "endless encounters expand bestiary", pr.seenEnemies.length);
 check(pr.claimedAchievements.includes("a_endless_300"), "5-minute endless achievement unlocked");
 check(pr.stats.maxLevel >= 14, "max level stat tracked");
+
+/* ------------------------------------------------------------------ */
+/*  7. Profile progression, customization & save recovery              */
+/* ------------------------------------------------------------------ */
+section("Profile progression, customization & save recovery");
+store.clear();
+store.set("anito-profile-v2", JSON.stringify({ version: 4, gold: 100 }));
+reloadProfile();
+check(p.getProfile().version === 5, "v4 save migrates to v5");
+check(p.accountLevelInfo(p.getProfile()).level === 1, "fresh profile starts at level 1");
+{
+  const run = {
+    victory: true, mode: "story", mapId: "baryo", characterId: "babaylan", chapterId: "ch1",
+    time: 150, level: 9, kills: 80, damageDealt: 7000, weapons: [{ id: "sibat", level: 3 }], revived: false,
+    enemyKills: { tiyanak: 40, sigbin: 30, kapre: 1 }, bossesDefeated: ["kapre"], topHit: 220, goldCollected: 5,
+  };
+  p.recordRun(run);
+  let cur = p.getProfile();
+  check(cur.stats.totalPlaytime === 150, "run time added to total playtime", cur.stats.totalPlaytime);
+  check(cur.characterRuns.babaylan === 1, "run counted for the played hero", cur.characterRuns);
+  check(p.favoriteCharacter(cur) === "babaylan", "favourite hero is the most-played hero");
+  const lvl = p.accountLevelInfo(cur);
+  check(lvl.level >= 2 && lvl.xp > 0 && lvl.progress >= 0 && lvl.progress <= 1, "account level & XP derived from run", lvl);
+  check(p.xpForAccountLevel(1) === 150 && p.xpForAccountLevel(3) === 350, "account XP curve");
+
+  // Avatar customization
+  check(p.setAvatarCharacter("bagani") === true, "avatar can be set to an unlocked hero");
+  check(p.setAvatarCharacter("sultan") === false, "avatar rejects a locked hero");
+  check(p.getProfile().avatarCharacter === "bagani", "avatar updated");
+
+  // Frame unlocking by level
+  const levelNow = p.accountLevelInfo(cur).level;
+  check(levelNow >= 2, "level 2 reached after first victory", levelNow);
+  check(p.setProfileFrame("parol") === true, "unlocked frame equips");
+  check(p.setProfileFrame("liwayway") === false, "high-level frame stays locked");
+  check(p.getProfile().profileFrame === "parol", "locked frame does not replace current");
+  check(p.setProfileFrame("does_not_exist") === false, "unknown frame rejected");
+  check(p.profileFrameById("parol").id === "parol", "frame lookup");
+
+  reloadProfile();
+  check(p.getProfile().avatarCharacter === "bagani", "avatar persists after reload");
+  check(p.getProfile().profileFrame === "parol", "frame persists after reload");
+
+  // Achievement showcase
+  const claimed = p.getProfile().claimedAchievements;
+  check(claimed.length >= 2, "first victory unlocks achievements", claimed);
+  const [a1, a2, a3] = claimed;
+  check(p.toggleShowcaseAchievement("a_win_5") === null, "unclaimed achievement cannot be pinned");
+  check(p.toggleShowcaseAchievement(a1) === true, "pin first achievement");
+  check(p.toggleShowcaseAchievement(a1) === false, "unpin first achievement");
+  check(p.getProfile().showcaseAchievements.length === 0, "showcase empty after unpin");
+  check(p.toggleShowcaseAchievement(a1) === true, "re-pin first achievement");
+  check(p.getProfile().showcaseAchievements[0] === a1, "first achievement pinned again");
+  check(p.toggleShowcaseAchievement(a2) === true, "pin second achievement");
+  if (claimed.length >= 3) {
+    check(p.toggleShowcaseAchievement(a3) === true, "pin third achievement");
+    const fourth = claimed.find((id) => ![a1, a2, a3].includes(id));
+    if (fourth) check(p.toggleShowcaseAchievement(fourth) === null, "showcase caps at three achievements");
+  }
+  reloadProfile();
+  check(p.getProfile().showcaseAchievements[0] === a1, "showcase persists after reload");
+
+  // Milestones
+  const ms = p.profileMilestones(p.getProfile());
+  check(ms.length >= 16, "profile milestones available", ms.length);
+  check(ms.find((m) => m.def.id === "m_first_dawn")?.done === true, "first-dawn milestone completes");
+  check(ms.find((m) => m.def.id === "m_story_10")?.done === false, "story milestone tracks progress");
+  check(ms.every((m) => m.value <= m.def.goal), "milestone values clamp to goal");
+
+  // Export / import
+  p.setPlayerName("Backup Tester");
+  const dump = p.exportProfile();
+  check(JSON.parse(dump).playerName === "Backup Tester", "export produces valid JSON");
+  check(p.importProfile("{not json")?.ok === false, "import rejects malformed JSON");
+  check(p.importProfile("[1,2,3]")?.ok === false, "import rejects arrays");
+  check(p.importProfile(JSON.stringify({ hello: "world" }))?.ok === false, "import rejects unrelated JSON");
+  p.setPlayerName("Changed");
+  check(p.getProfile().playerName === "Changed", "name changed before restore");
+  const importRes = p.importProfile(dump);
+  check(importRes.ok === true, "import accepts exported save");
+  check(p.getProfile().playerName === "Backup Tester", "import restores saved name");
+  check(p.getProfile().gold === JSON.parse(dump).gold, "import restores gold");
+  check(p.getProfile().avatarCharacter === "bagani", "import restores avatar");
+
+  // Save recovery: corrupt primary falls back to the rolling backup.
+  check(store.has("anito-profile-v2-backup"), "backup key written after save");
+  store.set("anito-profile-v2", "{corrupted!!!");
+  reloadProfile();
+  const recovered = p.getProfile();
+  check(recovered.playerName === "Backup Tester", "corrupted primary recovered from backup", recovered.playerName);
+  check(store.has("anito-profile-v2") && store.get("anito-profile-v2").startsWith("{"), "recovered primary rewritten");
+  check(recovered.avatarCharacter === "bagani", "recovered profile keeps customization");
+
+  // Missing primary with backup present recovers too.
+  store.delete("anito-profile-v2");
+  reloadProfile();
+  check(p.getProfile().playerName === "Backup Tester", "missing primary restored from backup");
+
+  // Bad data sanitisation
+  store.set("anito-profile-v2", JSON.stringify({
+    version: 5, musicVolume: 999, sfxVolume: -50, quality: "ultra",
+    avatarCharacter: "sultan", profileFrame: "liwayway", showcaseAchievements: ["a_win_1", "a_win_1", "nope"],
+    totalRuns: -9, totalWins: "abc", stats: { totalKills: -100, totalPlaytime: -5 },
+    claimedAchievements: ["a_win_1", "bogus"],
+  }));
+  reloadProfile();
+  const cleaned = p.getProfile();
+  check(cleaned.musicVolume === 100 && cleaned.sfxVolume === 0, "audio levels clamped to 0..100", { m: cleaned.musicVolume, s: cleaned.sfxVolume });
+  check(cleaned.quality === "high", "invalid quality falls back to high");
+  check(cleaned.avatarCharacter === "babaylan", "locked avatar falls back to active hero", cleaned.avatarCharacter);
+  check(cleaned.profileFrame === "habing_daan", "locked frame falls back to default", cleaned.profileFrame);
+  check(cleaned.showcaseAchievements.length <= 3 && cleaned.showcaseAchievements.every((id) => cleaned.claimedAchievements.includes(id)), "showcase sanitised", cleaned.showcaseAchievements);
+  check(cleaned.totalRuns === 0 && cleaned.totalWins === 0, "invalid run totals coerced to 0");
+  check(cleaned.stats.totalKills === 0 && cleaned.stats.totalPlaytime === 0, "invalid stats coerced to 0");
+  check(!cleaned.claimedAchievements.includes("bogus"), "unknown achievements removed");
+
+  // Reset
+  p.resetProfile();
+  check(p.getProfile().totalRuns === 0 && p.getProfile().playerName === "", "reset clears profile");
+  check(!store.has("anito-profile-v2") && !store.has("anito-profile-v2-backup"), "reset removes primary and backup");
+  reloadProfile();
+  check(p.getProfile().stats.totalKills === 0, "reset persists across reload");
+}
+
+/* ------------------------------------------------------------------ */
+/*  8. Settings: audio mix & effects quality                           */
+/* ------------------------------------------------------------------ */
+section("Settings: audio mix & effects quality");
+{
+  p.setMusicVolume(35);
+  p.setSfxVolume(120);
+  p.setQuality("low");
+  let cur = p.getProfile();
+  check(cur.musicVolume === 35, "music volume saved", cur.musicVolume);
+  check(cur.sfxVolume === 100, "sfx volume clamped to 100", cur.sfxVolume);
+  check(cur.quality === "low", "low effects quality saved");
+  p.setMusicVolume(-10.4);
+  check(p.getProfile().musicVolume === 0, "negative music volume clamped to 0", p.getProfile().musicVolume);
+  p.setSfxVolume(64.6);
+  check(p.getProfile().sfxVolume === 65, "sfx volume rounded", p.getProfile().sfxVolume);
+  reloadProfile();
+  cur = p.getProfile();
+  check(cur.musicVolume === 0 && cur.sfxVolume === 65 && cur.quality === "low", "settings persist after reload", { m: cur.musicVolume, s: cur.sfxVolume, q: cur.quality });
+  p.setQuality("high");
+  check(p.getProfile().quality === "high", "quality can be switched back to high");
+}
+
+/* ------------------------------------------------------------------ */
+/*  9. PWA assets & offline manifest                                   */
+/* ------------------------------------------------------------------ */
+section("PWA assets & offline manifest");
+{
+  const manifestPath = path.join(PUBLIC, "manifest.webmanifest");
+  check(fs.existsSync(manifestPath), "manifest.webmanifest exists");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  check(manifest.name.includes("ANITO") && manifest.short_name === "ANITO", "manifest names the app");
+  check(manifest.display === "standalone" && manifest.start_url === "/", "manifest is standalone at /");
+  check(Array.isArray(manifest.icons) && manifest.icons.length >= 3, "manifest lists icons", manifest.icons?.length);
+  check(manifest.icons.every((i) => fs.existsSync(path.join(PUBLIC, i.src.replace(/^\//, "")))), "every manifest icon exists");
+  check(manifest.icons.some((i) => i.purpose === "maskable"), "manifest has a maskable icon");
+  const swPath = path.join(ROOT, "public", "sw.js");
+  check(fs.existsSync(swPath), "service worker exists");
+  const sw = fs.readFileSync(swPath, "utf8");
+  check(sw.includes("SKIP_WAITING") && sw.includes("precache-manifest.json") && sw.includes("caches.open"), "service worker handles updates and caching");
+  check(sw.includes("/_next/static/") && sw.includes("/art/") && sw.includes("/audio/"), "service worker caches bundles, art and audio");
+  const precachePath = path.join(PUBLIC, "precache-manifest.json");
+  check(fs.existsSync(precachePath), "precache manifest exists");
+  const precache = JSON.parse(fs.readFileSync(precachePath, "utf8"));
+  check(precache.files.includes("/art/title-key.svg") && precache.files.includes("/manifest.webmanifest"), "precache lists art and manifest");
+  check(precache.files.length > 300, "precache covers the full asset library", precache.files.length);
+  check(precache.files.every((f) => fs.existsSync(path.join(PUBLIC, f.replace(/^\//, "")))), "every precached file exists");
+  check(fs.existsSync(path.join(ROOT, "app", "layout.tsx")) && fs.readFileSync(path.join(ROOT, "app", "layout.tsx"), "utf8").includes("manifest: \"/manifest.webmanifest\""), "layout links the web manifest");
+  const swEntry = fs.readFileSync(path.join(ROOT, "game", "pwa.ts"), "utf8");
+  check(swEntry.includes("register(\"/sw.js\"") && swEntry.includes("beforeinstallprompt"), "client registers the SW and captures install prompt");
+}
 
 /* ------------------------------------------------------------------ */
 console.log("\n──────────────────────────────────────────────");

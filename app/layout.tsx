@@ -31,6 +31,21 @@ export const metadata: Metadata = {
       "Filipino folklore horde-survival roguelite. Sandatahan ang iyong anting-anting at labanan si Kapre bago sumapit ang liwayway.",
     type: "website",
   },
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ANITO",
+  },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

@@ -42,6 +42,7 @@ import { NEW_CHARACTERS } from "./data/characters";
 import { NEW_ITEMS, NEW_ITEM_SETS } from "./data/items";
 import { STORIES_1 } from "./data/stories-part1";
 import { STORIES_2 } from "./data/stories-part2";
+import { STORIES_3 } from "./data/stories-part3";
 
 export type { L };
 export { loc } from "./types";
@@ -2496,13 +2497,13 @@ export const CHAPTERS: Record<string, ChapterDef> = {
 /*  STORY LIBRARY (100+ folklore stories)                              */
 /* ------------------------------------------------------------------ */
 
-export const STORY_SEEDS: StorySeed[] = [...STORIES_1, ...STORIES_2].sort(
+export const STORY_SEEDS: StorySeed[] = [...STORIES_1, ...STORIES_2, ...STORIES_3].sort(
   (a, b) => a.index - b.index,
 );
 
 export const STORY_ORDER: string[] = STORY_SEEDS.map((s) => s.id);
 
-export const ACT_ORDER: number[] = [1, 2, 3, 4, 5, 6];
+export const ACT_ORDER: number[] = [1, 2, 3, 4, 5, 6, 7];
 
 export const ACT_TITLES: Record<number, L> = {
   1: { en: "Act I — Toward the First Dawn", tl: "Unang Bahagi — Tungo sa Unang Liwayway" },
@@ -2511,6 +2512,7 @@ export const ACT_TITLES: Record<number, L> = {
   4: { en: "Act IV — Fire and Tide", tl: "Ikaapat na Bahagi — Apoy at Alon" },
   5: { en: "Act V — The Midnight Hour", tl: "Ikalimang Bahagi — Hatinggabi" },
   6: { en: "Act VI — The Breaking Dawn", tl: "Ikaanim na Bahagi — Bukang-liwayway" },
+  7: { en: "Act VII — The Unwritten Names", tl: "Ikapitong Bahagi — Ang mga Pangalang Hindi Naisulat" },
 };
 
 export const DIFFICULTY_NAMES: L[] = [

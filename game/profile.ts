@@ -34,6 +34,13 @@ import type {
   ItemMods,
   ItemSlot,
 } from "./data/types";
+import {
+  PROFILE_FRAMES,
+  PROFILE_MILESTONES,
+  type ProfileFrameDef,
+  type ProfileMilestoneDef,
+  type ProfileMilestoneMetric,
+} from "./data/profile";
 import type {
   CharacterId,
   EnemyId,
@@ -52,14 +59,20 @@ import type {
 } from "./types";
 
 export const PROFILE_KEY = "anito-profile-v2";
+/** Rolling backup written after every save — used to recover corrupted saves. */
+export const PROFILE_BACKUP_KEY = "anito-profile-v2-backup";
 const REGION_KEYS: Record<string, RegionId> = Object.fromEntries(
   Object.keys(REGIONS).map((k) => [k, k as RegionId]),
 );
 const LEGACY_KEY = "anito-gabi-ng-aswang-v1";
-export const PROFILE_VERSION = 4;
+export const PROFILE_VERSION = 5;
 
 export const WEAPON_MAX_LEVEL = 10;
 export const WEAPON_MASTERY_STEP = 0.06; // +6% weapon damage per mastery level
+
+export const DEFAULT_MUSIC_VOLUME = 70;
+export const DEFAULT_SFX_VOLUME = 85;
+export type EffectsQuality = "high" | "low";
 
 export interface ProfileStats {
   totalKills: number;
@@ -69,16 +82,33 @@ export interface ProfileStats {
   topHit: number;
   bestEndlessTime: number;
   maxLevel: number;
+  /** Total seconds spent in runs (added on every recorded run). */
+  totalPlaytime: number;
 }
 
+export type ProfileFrameId = (typeof PROFILE_FRAMES)[number]["id"];
+
 export interface Profile {
-  version: 4;
+  version: 5;
   language: Language;
   muted: boolean;
   /** Player-chosen call sign, stored on this device only. */
   playerName: string;
   /** The hero used for every run (Story, Endless, Map) — chosen once, remembered. */
   activeCharacter: CharacterId;
+  /** Portrait shown on the player's profile card (any unlocked hero). */
+  avatarCharacter: CharacterId;
+  /** Cosmetic frame id (see PROFILE_FRAMES), unlocked by account level. */
+  profileFrame: string;
+  /** Up to three claimed achievements pinned to the profile card. */
+  showcaseAchievements: string[];
+  /** Audio levels 0–100 (independent of the global mute toggle). */
+  musicVolume: number;
+  sfxVolume: number;
+  /** Visual effects quality: "low" trims particles & screen shake for weaker devices. */
+  quality: EffectsQuality;
+  /** How many runs were played with each hero (for the favourite hero stat). */
+  characterRuns: Partial<Record<CharacterId, number>>;
   gold: number;
   /** Every relic / item the player owns (collection). */
   ownedItems: ItemId[];
@@ -126,14 +156,22 @@ export const DEFAULT_STATS: ProfileStats = {
   topHit: 0,
   bestEndlessTime: 0,
   maxLevel: 1,
+  totalPlaytime: 0,
 };
 
 export const DEFAULT_PROFILE: Profile = {
-  version: 4,
+  version: 5,
   language: "en",
   muted: false,
   playerName: "",
   activeCharacter: "babaylan",
+  avatarCharacter: "babaylan",
+  profileFrame: "habing_daan",
+  showcaseAchievements: [],
+  musicVolume: DEFAULT_MUSIC_VOLUME,
+  sfxVolume: DEFAULT_SFX_VOLUME,
+  quality: "high",
+  characterRuns: {},
   gold: 0,
   ownedItems: [],
   loadout: {},
@@ -257,136 +295,226 @@ function sanitizeLoadout(
 
 function sanitizeStats(raw: Partial<ProfileStats> | undefined): ProfileStats {
   return {
-    totalKills: Number(raw?.totalKills) || 0,
-    bossesKilled: Number(raw?.bossesKilled) || 0,
-    gearForged: Number(raw?.gearForged) || 0,
-    goldEarned: Number(raw?.goldEarned) || 0,
-    topHit: Number(raw?.topHit) || 0,
-    bestEndlessTime: Number(raw?.bestEndlessTime) || 0,
+    totalKills: Math.max(0, Number(raw?.totalKills) || 0),
+    bossesKilled: Math.max(0, Number(raw?.bossesKilled) || 0),
+    gearForged: Math.max(0, Number(raw?.gearForged) || 0),
+    goldEarned: Math.max(0, Number(raw?.goldEarned) || 0),
+    topHit: Math.max(0, Number(raw?.topHit) || 0),
+    bestEndlessTime: Math.max(0, Number(raw?.bestEndlessTime) || 0),
     maxLevel: Math.max(1, Number(raw?.maxLevel) || 1),
+    totalPlaytime: Math.max(0, Number(raw?.totalPlaytime) || 0),
   };
+}
+
+function clampVolume(raw: unknown, fallback: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
+/** Validate and normalise any parsed save object (v3, v4 or v5) into a clean v5 Profile. */
+function resolveProfile(p: Partial<Profile> & { version?: number }): Profile {
+  const gear = sanitizeGear(p.gear);
+  const ownedItems = ITEM_ORDER.filter((id) =>
+    p.ownedItems?.includes(id as ItemId),
+  );
+  const unlockedCharacters = CHARACTER_ORDER.filter(
+    (id) =>
+      CHARACTERS[id]?.defaultUnlocked ||
+      p.unlockedCharacters?.includes(id as CharacterId),
+  );
+  const unlockedSet = new Set(unlockedCharacters);
+  const activeCharacter: CharacterId =
+    typeof p.activeCharacter === "string" &&
+    unlockedSet.has(p.activeCharacter) &&
+    p.activeCharacter in CHARACTERS
+      ? p.activeCharacter
+      : "babaylan";
+  const avatarCharacter: CharacterId =
+    typeof p.avatarCharacter === "string" &&
+    unlockedSet.has(p.avatarCharacter) &&
+    p.avatarCharacter in CHARACTERS
+      ? p.avatarCharacter
+      : activeCharacter;
+  const equipped: Profile["equipped"] = {};
+  for (const id of CHARACTER_ORDER) {
+    const eq = p.equipped?.[id];
+    if (!eq) continue;
+    const slots: Partial<Record<GearSlot, string>> = {};
+    for (const slot of GEAR_SLOT_ORDER) {
+      const gid = eq[slot];
+      if (!gid) continue;
+      const g = gear.find((x) => x.id === gid);
+      if (g && GEARS[g.defId].slot === slot) slots[slot] = gid;
+    }
+    if (Object.keys(slots).length > 0) equipped[id] = slots;
+  }
+  const heroLevels: Profile["heroLevels"] = {};
+  for (const id of CHARACTER_ORDER) {
+    const lvl = Number(p.heroLevels?.[id]) || 1;
+    heroLevels[id] = Math.min(MAX_HERO_LEVEL, Math.max(1, Math.floor(lvl)));
+  }
+  let nextGearId = Number(p.nextGearId) || 1;
+  for (const g of gear) {
+    const m = /^g(\d+)$/.exec(g.id);
+    if (m) nextGearId = Math.max(nextGearId, Number(m[1]) + 1);
+  }
+  const weaponMastery: Profile["weaponMastery"] = {};
+  for (const wid of WEAPON_ORDER) {
+    const lv = Number(p.weaponMastery?.[wid]) || 1;
+    weaponMastery[wid] = Math.min(WEAPON_MAX_LEVEL, Math.max(1, Math.floor(lv)));
+  }
+  const itemLevels: Profile["itemLevels"] = {};
+  for (const id of ownedItems) {
+    const lv = Number(p.itemLevels?.[id]) || 1;
+    itemLevels[id] = Math.min(5, Math.max(1, Math.floor(lv)));
+  }
+  const completedChapters = Object.keys(ALL_CHAPTERS).filter(
+    (id) =>
+      p.completedChapters?.includes(id as string) &&
+      (id in CHAPTERS || isStoryChapter(id)),
+  );
+  // Preserve canonical order: main chapters first, then stories.
+  const completedSet = new Set(completedChapters);
+  const orderedCompleted = [
+    ...CHAPTER_ORDER.filter((id) => completedSet.has(id)),
+    ...STORY_ORDER.filter((id) => completedSet.has(id)),
+  ];
+  const seenEnemies = Array.isArray(p.seenEnemies)
+    ? Array.from(new Set(p.seenEnemies.filter((e): e is string => typeof e === "string")))
+    : [];
+  const discoveredRegions = Array.isArray(p.discoveredRegions)
+    ? Array.from(
+        new Set(
+          p.discoveredRegions.filter(
+            (r): r is RegionId => typeof r === "string" && r in REGION_KEYS,
+          ),
+        ),
+      )
+    : [];
+  const claimedAchievements = Array.isArray(p.claimedAchievements)
+    ? Array.from(
+        new Set(
+          p.claimedAchievements.filter(
+            (a): a is string =>
+              typeof a === "string" && ACHIEVEMENTS.some((def) => def.id === a),
+          ),
+        ),
+      )
+    : [];
+  const rawBestTimes =
+    p.bestTimes && typeof p.bestTimes === "object" ? p.bestTimes : {};
+  const bestTimes: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rawBestTimes)) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n >= 0) bestTimes[k] = n;
+  }
+  const stats = sanitizeStats(p.stats);
+  // Derive a sensible endless best time for saves that predate stats.
+  if (!p.stats) {
+    for (const [k, v] of Object.entries(bestTimes)) {
+      if (k.startsWith("endless:")) stats.bestEndlessTime = Math.max(stats.bestEndlessTime, v);
+    }
+    stats.bossesKilled = Math.max(stats.bossesKilled, Number(p.totalWins) || 0);
+  }
+  const characterRuns: Profile["characterRuns"] = {};
+  for (const id of CHARACTER_ORDER) {
+    const runs = Number(p.characterRuns?.[id]) || 0;
+    if (runs > 0) characterRuns[id] = Math.floor(runs);
+  }
+  const resolved: Profile = {
+    ...DEFAULT_PROFILE,
+    ...p,
+    version: 5,
+    playerName: sanitizePlayerName(p.playerName),
+    activeCharacter,
+    avatarCharacter,
+    profileFrame: "habing_daan",
+    showcaseAchievements: Array.isArray(p.showcaseAchievements)
+      ? Array.from(new Set(p.showcaseAchievements.filter((a): a is string => typeof a === "string"))).slice(0, 3)
+      : [],
+    musicVolume: clampVolume(p.musicVolume, DEFAULT_MUSIC_VOLUME),
+    sfxVolume: clampVolume(p.sfxVolume, DEFAULT_SFX_VOLUME),
+    quality: p.quality === "low" ? "low" : "high",
+    characterRuns,
+    ownedItems,
+    loadout: sanitizeLoadout(p.loadout, ownedItems),
+    itemLevels,
+    unlockedCharacters: CHARACTER_ORDER.filter((id) => unlockedSet.has(id)),
+    completedChapters: orderedCompleted,
+    bestTimes,
+    totalRuns: Math.max(0, Math.floor(Number(p.totalRuns) || 0)),
+    totalWins: Math.max(0, Math.floor(Number(p.totalWins) || 0)),
+    heroLevels,
+    weaponMastery,
+    gear,
+    equipped,
+    nextGearId,
+    discoveredRegions,
+    seenEnemies,
+    claimedAchievements,
+    stats,
+  };
+  // Customizations must be valid and unlocked; sanitize the rest against the resolved profile.
+  resolved.avatarCharacter =
+    typeof p.avatarCharacter === "string" &&
+    resolved.unlockedCharacters.includes(p.avatarCharacter as CharacterId)
+      ? (p.avatarCharacter as CharacterId)
+      : activeCharacter;
+  const frame = PROFILE_FRAMES.find((f) => f.id === p.profileFrame);
+  const levelInfo = accountLevelInfo(resolved);
+  resolved.profileFrame =
+    frame && frame.minLevel <= levelInfo.level ? frame.id : "habing_daan";
+  resolved.showcaseAchievements = resolved.showcaseAchievements
+    .filter((id) => resolved.claimedAchievements.includes(id))
+    .slice(0, 3);
+  return resolved;
+}
+
+function parseSave(raw: string | null): Partial<Profile> | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Partial<Profile>;
+  } catch {
+    return null;
+  }
 }
 
 function read(): Profile {
   if (typeof window === "undefined") return DEFAULT_PROFILE;
   if (cache) return cache;
+  let raw: string | null = null;
+  let backup: string | null = null;
   try {
-    const raw = window.localStorage.getItem(PROFILE_KEY);
-    if (raw) {
-      const p = JSON.parse(raw) as Partial<Profile> & {
-        version?: number;
-        loadout?: Partial<Record<ItemSlot, ItemId>>;
-      };
-      const gear = sanitizeGear(p.gear);
-      const ownedItems = ITEM_ORDER.filter((id) =>
-        p.ownedItems?.includes(id as ItemId),
-      );
-      const unlockedCharacters = CHARACTER_ORDER.filter(
-        (id) =>
-          CHARACTERS[id]?.defaultUnlocked ||
-          p.unlockedCharacters?.includes(id as CharacterId),
-      );
-      const unlockedSet = new Set(unlockedCharacters);
-      const activeCharacter: CharacterId =
-        typeof p.activeCharacter === "string" &&
-        unlockedSet.has(p.activeCharacter) &&
-        p.activeCharacter in CHARACTERS
-          ? p.activeCharacter
-          : "babaylan";
-      const equipped: Profile["equipped"] = {};
-      for (const id of CHARACTER_ORDER) {
-        const eq = p.equipped?.[id];
-        if (!eq) continue;
-        const slots: Partial<Record<GearSlot, string>> = {};
-        for (const slot of GEAR_SLOT_ORDER) {
-          const gid = eq[slot];
-          if (!gid) continue;
-          const g = gear.find((x) => x.id === gid);
-          if (g && GEARS[g.defId].slot === slot) slots[slot] = gid;
-        }
-        if (Object.keys(slots).length > 0) equipped[id] = slots;
-      }
-      const heroLevels: Profile["heroLevels"] = {};
-      for (const id of CHARACTER_ORDER) {
-        const lvl = Number(p.heroLevels?.[id]) || 1;
-        heroLevels[id] = Math.min(MAX_HERO_LEVEL, Math.max(1, Math.floor(lvl)));
-      }
-      let nextGearId = Number(p.nextGearId) || 1;
-      for (const g of gear) {
-        const m = /^g(\d+)$/.exec(g.id);
-        if (m) nextGearId = Math.max(nextGearId, Number(m[1]) + 1);
-      }
-      const weaponMastery: Profile["weaponMastery"] = {};
-      for (const wid of WEAPON_ORDER) {
-        const lv = Number(p.weaponMastery?.[wid]) || 1;
-        weaponMastery[wid] = Math.min(WEAPON_MAX_LEVEL, Math.max(1, Math.floor(lv)));
-      }
-      const itemLevels: Profile["itemLevels"] = {};
-      for (const id of ownedItems) {
-        const lv = Number(p.itemLevels?.[id]) || 1;
-        itemLevels[id] = Math.min(5, Math.max(1, Math.floor(lv)));
-      }
-      const completedChapters = Object.keys(ALL_CHAPTERS).filter(
-        (id) =>
-          p.completedChapters?.includes(id as string) &&
-          (id in CHAPTERS || isStoryChapter(id)),
-      );
-      // Preserve canonical order: main chapters first, then stories.
-      const completedSet = new Set(completedChapters);
-      const orderedCompleted = [
-        ...CHAPTER_ORDER.filter((id) => completedSet.has(id)),
-        ...STORY_ORDER.filter((id) => completedSet.has(id)),
-      ];
-      const seenEnemies = Array.isArray(p.seenEnemies)
-        ? Array.from(new Set(p.seenEnemies.filter((e): e is string => typeof e === "string")))
-        : [];
-      const discoveredRegions = Array.isArray(p.discoveredRegions)
-        ? Array.from(
-            new Set(
-              p.discoveredRegions.filter(
-                (r): r is RegionId => typeof r === "string" && r in REGION_KEYS,
-              ),
-            ),
-          )
-        : [];
-      const bestTimes = p.bestTimes ?? {};
-      const legacyStats = sanitizeStats(p.stats);
-      // Derive a sensible endless best time for saves that predate stats.
-      if (!p.stats) {
-        for (const [k, v] of Object.entries(bestTimes)) {
-          if (k.startsWith("endless:")) legacyStats.bestEndlessTime = Math.max(legacyStats.bestEndlessTime, v);
-        }
-        legacyStats.bossesKilled = Math.max(legacyStats.bossesKilled, Number(p.totalWins) || 0);
-      }
-      cache = {
-        ...DEFAULT_PROFILE,
-        ...p,
-        version: 4,
-        playerName: sanitizePlayerName(p.playerName),
-        activeCharacter,
-        ownedItems,
-        loadout: sanitizeLoadout(p.loadout, ownedItems),
-        itemLevels,
-        unlockedCharacters: CHARACTER_ORDER.filter((id) => unlockedSet.has(id)),
-        completedChapters: orderedCompleted,
-        bestTimes,
-        heroLevels,
-        weaponMastery,
-        gear,
-        equipped,
-        nextGearId,
-        discoveredRegions,
-        seenEnemies,
-        claimedAchievements: Array.isArray(p.claimedAchievements)
-          ? p.claimedAchievements.filter((a): a is string => typeof a === "string")
-          : [],
-        stats: legacyStats,
-      };
-    } else {
-      const legacy = readLegacy();
-      cache = legacy ? { ...DEFAULT_PROFILE, ...legacy, stats: { ...DEFAULT_STATS } } : DEFAULT_PROFILE;
-    }
+    raw = window.localStorage.getItem(PROFILE_KEY);
+    backup = window.localStorage.getItem(PROFILE_BACKUP_KEY);
   } catch {
+    return DEFAULT_PROFILE;
+  }
+  const primary = parseSave(raw);
+  if (primary) {
+    cache = resolveProfile(primary);
+    return cache;
+  }
+  const recovered = parseSave(backup);
+  if (recovered) {
+    // Primary save was missing or corrupted: restore from the rolling backup.
+    cache = resolveProfile(recovered);
+    try {
+      window.localStorage.setItem(PROFILE_KEY, JSON.stringify(cache));
+    } catch {
+      /* storage may be unavailable */
+    }
+    return cache;
+  }
+  if (raw === null && backup === null) {
+    const legacy = readLegacy();
+    cache = legacy
+      ? resolveProfile({ ...DEFAULT_PROFILE, ...legacy })
+      : DEFAULT_PROFILE;
+  } else {
     cache = DEFAULT_PROFILE;
   }
   return cache;
@@ -471,7 +599,10 @@ function write(next: Profile) {
   const resolved = withAchievements(next);
   cache = resolved;
   try {
-    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(resolved));
+    const serialized = JSON.stringify(resolved);
+    window.localStorage.setItem(PROFILE_KEY, serialized);
+    // Keep a rolling backup so a corrupted primary save can be recovered.
+    window.localStorage.setItem(PROFILE_BACKUP_KEY, serialized);
   } catch {
     /* storage may be unavailable */
   }
@@ -536,6 +667,236 @@ export function setActiveCharacter(id: CharacterId): boolean {
   if (p.activeCharacter === id) return true;
   write({ ...p, activeCharacter: id });
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/*  PROFILE PROGRESSION, CUSTOMIZATION & SETTINGS                      */
+/* ------------------------------------------------------------------ */
+
+/** XP needed to advance from `level` to `level + 1`. */
+export function xpForAccountLevel(level: number): number {
+  return 150 + Math.max(0, Math.floor(level) - 1) * 100;
+}
+
+/**
+ * Lifetime account XP, derived from real progress so it never drifts out of
+ * sync with the save data and needs no separate bookkeeping.
+ */
+export function accountXp(p: Profile): number {
+  const stories = p.completedChapters.filter((id) => isStoryChapter(id)).length;
+  return Math.floor(
+    p.stats.totalKills * 1 +
+      p.stats.bossesKilled * 30 +
+      p.totalWins * 40 +
+      stories * 15 +
+      p.discoveredRegions.length * 20 +
+      p.claimedAchievements.length * 10 +
+      p.stats.goldEarned * 0.02 +
+      p.stats.totalPlaytime * 0.05,
+  );
+}
+
+export interface AccountLevelInfo {
+  level: number;
+  xp: number;
+  /** XP earned inside the current level. */
+  into: number;
+  /** XP needed to finish the current level. */
+  need: number;
+  /** 0..1 progress toward the next level. */
+  progress: number;
+  /** Total XP at which the next level is reached. */
+  nextAt: number;
+}
+
+export function accountLevelInfo(p: Profile): AccountLevelInfo {
+  const xp = accountXp(p);
+  let level = 1;
+  let into = xp;
+  let need = xpForAccountLevel(1);
+  while (into >= need && level < 99) {
+    into -= need;
+    level += 1;
+    need = xpForAccountLevel(level);
+  }
+  return {
+    level,
+    xp,
+    into,
+    need,
+    progress: Math.max(0, Math.min(1, into / need)),
+    nextAt: xp + (need - into),
+  };
+}
+
+/** Frames the player has unlocked at their current account level. */
+export function unlockedProfileFrames(p: Profile): ProfileFrameDef[] {
+  const { level } = accountLevelInfo(p);
+  return PROFILE_FRAMES.filter((f) => f.minLevel <= level);
+}
+
+export function profileFrameById(id: string): ProfileFrameDef {
+  return PROFILE_FRAMES.find((f) => f.id === id) ?? PROFILE_FRAMES[0];
+}
+
+/** Pick the portrait shown on the profile card (must be an unlocked hero). */
+export function setAvatarCharacter(id: CharacterId): boolean {
+  const p = read();
+  if (!isCharacterUnlocked(id, p)) return false;
+  if (p.avatarCharacter === id) return true;
+  write({ ...p, avatarCharacter: id });
+  return true;
+}
+
+/** Equip a cosmetic profile frame if the account level has unlocked it. */
+export function setProfileFrame(id: string): boolean {
+  const p = read();
+  const frame = PROFILE_FRAMES.find((f) => f.id === id);
+  if (!frame) return false;
+  if (frame.minLevel > accountLevelInfo(p).level) return false;
+  if (p.profileFrame === id) return true;
+  write({ ...p, profileFrame: id });
+  return true;
+}
+
+export const MAX_SHOWCASE_ACHIEVEMENTS = 3;
+
+/**
+ * Pin / unpin a claimed achievement on the profile card. Returns the new
+ * pinned state, or null when the achievement is not claimed / the showcase is
+ * already full.
+ */
+export function toggleShowcaseAchievement(id: string): boolean | null {
+  const p = read();
+  if (!p.claimedAchievements.includes(id)) return null;
+  const pinned = p.showcaseAchievements.includes(id);
+  if (pinned) {
+    write({
+      ...p,
+      showcaseAchievements: p.showcaseAchievements.filter((a) => a !== id),
+    });
+    return false;
+  }
+  if (p.showcaseAchievements.length >= MAX_SHOWCASE_ACHIEVEMENTS) return null;
+  write({ ...p, showcaseAchievements: [...p.showcaseAchievements, id] });
+  return true;
+}
+
+export function setMusicVolume(volume: number): void {
+  const p = read();
+  const v = clampVolume(volume, DEFAULT_MUSIC_VOLUME);
+  if (p.musicVolume === v) return;
+  write({ ...p, musicVolume: v });
+}
+
+export function setSfxVolume(volume: number): void {
+  const p = read();
+  const v = clampVolume(volume, DEFAULT_SFX_VOLUME);
+  if (p.sfxVolume === v) return;
+  write({ ...p, sfxVolume: v });
+}
+
+export function setQuality(quality: EffectsQuality): void {
+  const p = read();
+  const q: EffectsQuality = quality === "low" ? "low" : "high";
+  if (p.quality === q) return;
+  write({ ...p, quality: q });
+}
+
+/** The hero played most often (ties / no runs fall back to the active hero). */
+export function favoriteCharacter(p: Profile): CharacterId {
+  let best: CharacterId = p.activeCharacter;
+  let bestRuns = 0;
+  for (const id of CHARACTER_ORDER) {
+    const runs = p.characterRuns[id] ?? 0;
+    if (runs > bestRuns) {
+      best = id;
+      bestRuns = runs;
+    }
+  }
+  return best;
+}
+
+export function profileMilestoneValue(
+  metric: ProfileMilestoneMetric,
+  p: Profile,
+): number {
+  switch (metric) {
+    case "level":
+      return accountLevelInfo(p).level;
+    case "wins":
+      return p.totalWins;
+    case "stories":
+      return p.completedChapters.filter((id) => isStoryChapter(id)).length;
+    case "regions":
+      return p.discoveredRegions.length;
+    case "enemiesSeen":
+      return p.seenEnemies.length;
+    case "bosses":
+      return p.stats.bossesKilled;
+    case "achievements":
+      return p.claimedAchievements.length;
+    case "endlessTime":
+      return p.stats.bestEndlessTime;
+    case "heroes":
+      return p.unlockedCharacters.length;
+    case "items":
+      return p.ownedItems.length;
+    default:
+      return 0;
+  }
+}
+
+export function profileMilestones(
+  p: Profile,
+): { def: ProfileMilestoneDef; value: number; done: boolean }[] {
+  return PROFILE_MILESTONES.map((def) => {
+    const value = profileMilestoneValue(def.metric, p);
+    return { def, value: Math.min(value, def.goal), done: value >= def.goal };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  SAVE MANAGEMENT: EXPORT / IMPORT / RESET / RECOVERY                */
+/* ------------------------------------------------------------------ */
+
+/** Serialize the current profile for backup or moving to another device. */
+export function exportProfile(): string {
+  return JSON.stringify(read());
+}
+
+/** Import a previously exported save. Invalid payloads are rejected untouched. */
+export function importProfile(raw: string): { ok: boolean; error?: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "invalid-json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "invalid-format" };
+  }
+  const obj = parsed as Record<string, unknown>;
+  const looksLikeSave = ["gold", "totalRuns", "playerName", "version", "ownedItems"].some(
+    (k) => k in obj,
+  );
+  if (!looksLikeSave) return { ok: false, error: "not-a-save" };
+  const resolved = resolveProfile(obj as Partial<Profile>);
+  write(resolved);
+  return { ok: true };
+}
+
+/** Wipe all local progress (primary + backup) and return to a fresh profile. */
+export function resetProfile(): void {
+  cache = { ...DEFAULT_PROFILE, stats: { ...DEFAULT_STATS } };
+  try {
+    window.localStorage.removeItem(PROFILE_KEY);
+    window.localStorage.removeItem(PROFILE_BACKUP_KEY);
+    window.localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* storage may be unavailable */
+  }
+  for (const l of listeners) l();
 }
 
 /** True when the browser allows persistence (localStorage usable). */
@@ -1091,6 +1452,7 @@ export function recordRun(res: RunResult): RunRewards {
   stats.bossesKilled += res.bossesDefeated?.length ?? 0;
   stats.topHit = Math.max(stats.topHit, res.topHit ?? 0);
   stats.maxLevel = Math.max(stats.maxLevel, res.level);
+  stats.totalPlaytime += Math.max(0, Math.round(Number(res.time) || 0));
   if (res.mode === "endless") {
     stats.bestEndlessTime = Math.max(stats.bestEndlessTime, res.time);
   }
@@ -1167,6 +1529,10 @@ export function recordRun(res: RunResult): RunRewards {
     bestTimes: { ...p.bestTimes, [bestKey]: nextBest },
     totalRuns: p.totalRuns + 1,
     totalWins: p.totalWins + (res.victory ? 1 : 0),
+    characterRuns: {
+      ...p.characterRuns,
+      [res.characterId]: (p.characterRuns[res.characterId] ?? 0) + 1,
+    },
     gear,
     nextGearId,
     discoveredRegions: Array.from(discovered),

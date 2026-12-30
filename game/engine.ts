@@ -683,6 +683,8 @@ export class AnitoEngine {
   private lastBossType: BossId | null = null;
   private castColor = "#ffd166";
   private castLock = 0;
+  /** Low-effects mode for weaker devices: fewer particles, softer screen shake. */
+  private lowQuality = false;
   private weaponMastery: Record<string, number> = {};
   private runEvents: WaveEvent[] = [];
   private bgMap: MapId | null = null;
@@ -880,6 +882,24 @@ export class AnitoEngine {
 
   setMuted(muted: boolean) {
     this.sfx.setMuted(muted);
+  }
+
+  /** Music level 0–100 from Settings. */
+  setMusicVolume(percent: number) {
+    this.sfx.setMusicVolume(percent);
+  }
+
+  /** Sound-effects & voice level 0–100 from Settings. */
+  setSfxVolume(percent: number) {
+    this.sfx.setSfxVolume(percent);
+  }
+
+  /** Visual effects quality (Settings → Display). */
+  setQuality(quality: "high" | "low") {
+    this.lowQuality = quality === "low";
+    if (this.lowQuality && this.particles.length > 200) {
+      this.particles.length = 200;
+    }
   }
 
   unlockAudio() {
@@ -5080,7 +5100,13 @@ export class AnitoEngine {
     glow: boolean;
     drag: number;
   }) {
-    if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
+    // Low-effects mode: thin out particles and use a lower pool cap.
+    if (this.lowQuality) {
+      if (opts.glow && Math.random() < 0.6) return;
+      if (Math.random() < 0.35) return;
+    }
+    const cap = this.lowQuality ? Math.min(MAX_PARTICLES, 240) : MAX_PARTICLES;
+    if (this.particles.length >= cap) this.particles.shift();
     this.particles.push({
       x: opts.x,
       y: opts.y,
@@ -5165,8 +5191,9 @@ export class AnitoEngine {
     let camX = this.cam.x;
     let camY = this.cam.y;
     if (this.shake > 0) {
-      camX += rand(-1, 1) * this.shake;
-      camY += rand(-1, 1) * this.shake;
+      const shakeAmt = this.lowQuality ? this.shake * 0.35 : this.shake;
+      camX += rand(-1, 1) * shakeAmt;
+      camY += rand(-1, 1) * shakeAmt;
     }
     const halfW = w / (2 * zoom);
     const halfH = h / (2 * zoom);

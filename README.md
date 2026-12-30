@@ -3,8 +3,9 @@
 A Filipino folklore **survival roguelite** that runs in the browser.
 You are a babaylan holding the line on the longest night of the year. Choose one
 of 24 heroes, upgrade them, equip a four-slot relic loadout, forge star-rated
-gear, gather *alipato* (ember XP), choose blessings, and survive more than a
-hundred folklore tales — or the endless night.
+gear, gather *alipato* (ember XP), choose blessings, and survive 119 folklore
+tales — or the endless night. Build a player profile, install the game as an
+app, and keep playing offline after the first visit.
 
 Built with **Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4**.
 The game loop runs on a single `<canvas>` (no game engine). In-game sprites,
@@ -25,8 +26,8 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 
 | Library | Count |
 | --- | --- |
-| Folklore stories (**Alamat**) | **108** playable tales across 6 acts, 17 regions, 5 difficulty tiers |
-| Main story chapters | 4 (prologue prophecy arc) |
+| Folklore stories (**Alamat**) | **119** playable tales across 7 acts, 17 regions, 5 difficulty tiers |
+| Main story chapters | 4 (prologue prophecy arc; 123 playable stories combined) |
 | Playable heroes | **24** (5 legacy + 19 new, each with passive, active skill, ultimate and battle barks) |
 | Enemies & spirits (Bestiary) | **146** distinct creatures across all 7 classes (common, elite, ambush, ranged, flying, boss, legendary) |
 | Bosses | **32** (including Kapre, Haring Tikbalang, Bakunawa, Minokawa, Kurita, Naga, White Lady…) |
@@ -36,15 +37,22 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 | Passives | **10** (added Eye of the Hunter crit, Siphon lifesteal, Wide Reach area) |
 | Achievements | **44** with automatic gold rewards and progress tracking |
 | Map themes | **6** (Barangay, Forest, Sea, Mountain, Marsh, City) |
-| Art | 292 SVG illustrations (legacy + generated for new heroes/items/enemies/weapons/passives/maps + 24 widescreen hero title backgrounds) |
+| Art | 292 SVG illustrations (legacy + generated for new heroes/items/enemies/weapons/passives/maps + 24 widescreen hero title backgrounds) + PWA PNG icon set |
+| Player profile | Account level & XP, 16 lifetime stats, 7 unlockable frames, avatar picker, 3-achievement showcase, 16 milestones, save backup/recovery/export/import |
+| Offline | Installable PWA (manifest + service worker), precaches 356 art/audio/icon files (~7.6 MB) and hashed bundles; verified offline play with the server stopped |
 
 ## Features
 
 ### Story Mode — Prologue + Alamat (one combined screen)
-- **112 playable tales in one place**: the 4-chapter prologue (*Kabanata*) and the
-  108 **Alamat** folklore tales are now combined inside the single Story Mode
+- **123 playable tales in one place**: the 4-chapter prologue (*Kabanata*) and the
+  119 **Alamat** folklore tales are now combined inside the single Story Mode
   screen — there is no separate Alamat menu plaque.
-- **108 unique Alamat tales** written from published Philippine folklore collections:
+- **Act VII — The Unwritten Names** (s109–s119): after the dawn, the hero revisits
+  eleven old beings previously met only in Endless Mode (Burikay, Inlablabbuut,
+  Laho, Tekbeken, Mameleu, Mantiw, Talahiang, the Seven-Headed Bird of Gurayu,
+  Tame, Amakay, Ta-Awi), giving each the tale it never had. With Act VII every
+  one of the 32 bosses now has its own Alamat story.
+- **119 unique Alamat tales** written from published Philippine folklore collections:
   each has a title, act, region, cultural community, difficulty, setting, intro,
   narrative, supernatural threat, featured characters, objectives, encounters,
   boss, rewards, ending and folklore references.
@@ -59,6 +67,64 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   and a single inline detail pane (narrative, objectives, encounters, boss,
   rewards, references), plus the persisted **active hero** chip and "View on
   Mapa" — no hero picker before each game.
+
+### Player profile, progression & save safety (Profile v5)
+- **Dedicated Profile screen** reached from the avatar/level chip at the top-left
+  of the title screen: player card with portrait, cosmetic frame, display name,
+  account level, rank title, XP bar, current progression and active hero.
+- **Account XP & levels** are derived from real progress (kills, bosses, wins,
+  completed tales, discovered regions, achievements, gold, playtime) — no
+  separate XP bookkeeping to drift. Level-ups unlock frames.
+- **16 lifetime stats** on the Overview tab: playtime, runs, victories, defeats,
+  enemies defeated, bosses defeated, stories completed, regions explored,
+  achievements, best Endless time, favorite character (most-played), highest
+  hit, gold earned, bestiary discovered, heroes unlocked, relics owned.
+- **Customize tab**: choose any unlocked hero portrait, switch to the active
+  hero, equip any unlocked **Profile Frame** (7 frames: Woven Mat, Parol Star,
+  Alipato Flame, Gubat Vine, Dagat Tide, Buwan Eclipse, Breaking Dawn — unlocked
+  at account levels 1, 2, 4, 6, 9, 12, 16).
+- **Showcase tab**: pin up to three claimed achievements to the player card.
+- **Milestones tab**: 16 derived milestones with progress bars (first dawn,
+  storyteller, region explorer, field scholar, giant-slayer, unbroken vigil,
+  every tale told, etc.).
+- **Save reliability**: every write mirrors to a rolling backup
+  (`anito-profile-v2-backup`). Corrupted or missing primary saves recover from
+  the backup automatically; imported/saved data is sanitized (clamped volumes,
+  valid hero ids, unlocked frames, claimed achievements only, non-negative
+  counters). Settings → App & Data offers **Export save**, **Import save** and a
+  two-step **Reset all progress**. Profile v3/v4 saves migrate automatically.
+
+### Settings, main-menu shortcuts, audio mix & credits
+- Title screen now shows a **Profile chip** (avatar, name, account level) and a
+  **Settings** button beside the existing six plaques; no personal branding on
+  any player-facing screen.
+- **Settings** screen (4 tabs): *Audio* — separate music and SFX/voice volume
+  sliders (0–100, wired into `music.ts` / `audio.ts`), mute switch and test
+  sound; *Display* — language, fullscreen, **visual effects quality** (Low trims
+  in-game particles to a 240 cap, softens screen shake to 35%, and disables CSS
+  fireflies/embers/mist/shine via `html[data-quality="low"]`); *App & Data* —
+  install prompt, offline-cache status, update reload, refresh cache, save
+  export/import/reset; *Credits* — dedicated credits & folklore sources section.
+
+### PWA & offline play
+- **Installable PWA**: `public/manifest.webmanifest` (standalone, landscape,
+  theme colours, 192/512/maskable/apple-touch icons generated by
+  `scripts/gen-pwa-assets.mjs` with a pure-Node PNG encoder), metadata links and
+  `beforeinstallprompt` capture for the in-app "Install app" button.
+- **Service worker** (`public/sw.js`): precaches the app shell and icons on
+  install, cache-first for hashed `/_next/static/` bundles and for art/audio/
+  icons, network-first for navigations with an offline shell fallback, and a
+  background warm-up that reads `/precache-manifest.json` (356 files, ~7.64 MB)
+  to cache every SVG and voice line. New versions install as *waiting* workers;
+  the game shows a "new version is ready" banner and only swaps (SKIP_WAITING +
+  reload) when the player accepts, then deletes old caches.
+- Registered in production builds (`npm run build && npm run start`); skipped in
+  `npm run dev` to keep hot reload clean (`?sw=1` forces it).
+- Verified: with the production server stopped, a reload still loads the full
+  title screen from cache (hero background rendered, 0 broken images), Story
+  Mode opens, and a chapter run starts and plays offline; a real two-version
+  worker update showed the banner, accepted the reload, activated `anito-v2`
+  and removed the `anito-v1` caches.
 
 ### Interactive Philippine map — Mapa
 - Geographically accurate archipelago built from **PSA/PSGC regional boundary
@@ -147,11 +213,12 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 
 ### Progression, economy, exploration & achievements
 - XP levels with 3-card blessing choices (weapons + passives; max 5 weapons).
-- Profile v4 (same `localStorage` key, auto-migration from v3):
+- Profile v5 (same `localStorage` key, auto-migration from v3/v4):
   gold, owned items, loadout, item levels, hero levels, weapon mastery, gear,
   completed chapters & tales, best times, discovered regions, seen enemies,
-  claimed achievements, lifetime stats, and the persisted **active hero**
-  (`activeCharacter`, defaults to Babaylan, validated against unlocked heroes).
+  claimed achievements, lifetime stats (now incl. total playtime), per-hero run
+  counts, the persisted **active hero**, avatar portrait, profile frame,
+  achievement showcase, music/SFX volumes and effects quality.
 - **44 achievements** across combat/story/exploration/collection/mastery —
   auto-completed with gold rewards and progress bars in Bestiary → Achievements.
 - **Endless Mode** on all 6 map themes with rotating regional boss sets, best
@@ -226,10 +293,13 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 app/                     layout, page, globals.css (Tailwind v4 theme + animations), icon.svg
 components/
   AnitoGame.tsx          root state, engine mount, HUD, skill buttons, touch joystick,
-                         voice subtitles, level-up/pause/results overlays, routing
-  Menus.tsx              Title, Endless, Shop (Items/Heroes/Panday+Mastery),
-                         Character Hall, Codex (Bestiary + Achievements)
-  StoryLibrary.tsx       Story Mode — combined 4 prologue chapters + 108 Alamat tales
+                         voice subtitles, level-up/pause/results overlays, routing,
+                         PWA init, audio/quality sync, update banner
+  Menus.tsx              Title (profile chip + settings button), Endless, Shop
+                         (Items/Heroes/Panday+Mastery), Character Hall, Codex
+  Profile.tsx            Player Profile — card, stats, customize, showcase, milestones
+  Settings.tsx           Settings — Audio, Display, App & Data, Credits tabs
+  StoryLibrary.tsx       Story Mode — combined 4 prologue chapters + 119 Alamat tales
                          with filters, pagination & shared detail panel
   WorldMap.tsx           Interactive PH map — pan/zoom/pinch, regions, folklore, tales
   icons.tsx              inline SVG UI + upgrade icons
@@ -239,13 +309,18 @@ game/
   engine.ts              canvas engine: archetype AI, procedural enemy/hero sprites,
                          weapons, statuses, crits, dodge, active/ultimate skills, fields,
                          boss patterns, themes, gold drops, kill tracking
-  profile.ts             profile v4 store: migration, loadout, item/weapon upgrades, sets,
-                         exploration, achievements, recordRun rewards
-  audio.ts, music.ts     procedural SFX/vocals/ambience + adaptive soundtrack
-  i18n.ts                EN/TL UI dictionary
+  profile.ts             profile v5 store: migration, loadout, item/weapon upgrades, sets,
+                         exploration, achievements, recordRun rewards, account XP/levels,
+                         frames/showcase/avatar, audio & quality settings, backup,
+                         export/import/reset
+  pwa.ts                 client PWA glue: SW registration, install prompt, update state
+  audio.ts, music.ts     procedural SFX/vocals/ambience + adaptive soundtrack (with
+                         independent music and SFX volume controls)
+  i18n.ts                EN/TL UI dictionary (profile, settings, credits included)
   types.ts               shared types (L, loc, bonuses, HUD, run results…)
   data/
     types.ts             content schemas
+    profile.ts           profile frames, milestones metadata
     ph-map.ts            generated 17-region SVG paths (PSGC lowres)
     regions.ts           17 regions: cultural groups, folklore, landmarks, sources
     enemies.ts           136 new folklore creatures (146 total with legacy 10)
@@ -253,19 +328,23 @@ game/
     items.ts             58 new relics + 9 sets (64 items total)
     stories-part1.ts     54 stories (s001–s054, acts I–III)
     stories-part2.ts     54 stories (s055–s108, acts IV–VI)
+    stories-part3.ts     11 stories (s109–s119, Act VII — The Unwritten Names)
     achievements.ts      44 achievements
 public/art/
   *.svg                  legacy cards + new passive/weapon/map/characters/items/enemies art
   characters/, items/, enemies/, weapons/, maps/
 public/audio/vo/{en,tl}/ neural-TTS voicelines (legacy heroes & 2 bosses)
-scripts/                 art generators, map builder, voice generator, tests
+public/manifest.webmanifest, sw.js, precache-manifest.json, icons/*.png  PWA + offline
+scripts/                 art generators, map builder, voice generator, PWA asset
+                         generator, tests
   art-common.mjs         shared SVG card helpers
   gen-art-enemies-expanded.mjs     → public/art/enemies/*.svg
   gen-art-characters-expanded.mjs  → public/art/characters/*.svg
   gen-art-items-expanded.mjs       → public/art/items/*.svg
   gen-art-extra.mjs                → weapons, passives, maps
+  gen-pwa-assets.mjs     → public/icons/*.png + public/precache-manifest.json
   build-ph-map.mjs       → game/data/ph-map.ts (from scripts/ph-geo/)
-  run-tests.mjs          automated content + profile tests (npm test)
+  run-tests.mjs          automated content + profile + PWA tests (npm test)
 ```
 
 ## Scripts
@@ -273,11 +352,12 @@ scripts/                 art generators, map builder, voice generator, tests
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run start` | Serve the production build |
+| `npm run build` | Regenerates PWA icons + precache manifest, then runs the production build |
+| `npm run start` | Serve the production build (`npx next start -p 3000` if a port is needed) |
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Type-check |
-| `npm test` | Compiles pure TS modules and runs 500+ assertions (content integrity, profile migration, shop/loadout/upgrades/sets, 108-tale campaign simulation, unlock chains, endless stats) |
+| `npm run pwa:assets` | Regenerate PWA icons and `public/precache-manifest.json` only |
+| `npm test` | Compiles pure TS modules and runs 692 assertions (content integrity incl. Act VII & every boss having a story, profile v3→v5 migration, shop/loadout/upgrades/sets, 119-tale campaign simulation, unlock chains, endless stats, profile XP/customization/save recovery/export-import/reset, audio & quality settings, PWA manifest/service-worker/precache checks) |
 
 ### Regenerating art / map data
 
@@ -312,7 +392,22 @@ references in the data files.
 
 - Only the 5 legacy heroes and 2 legacy bosses have recorded neural voicelines;
   new heroes and bosses use subtitles + synthesized vocals.
-- Long-form folklore text (stories, bestiary lore) is primarily English; names,
-  titles and UI are bilingual EN/TL with automatic English fallback.
-- Saves are device-local (`localStorage`); no accounts/cloud sync.
-- No PWA/service-worker offline install yet.
+- Long-form folklore text (stories, bestiary lore) is primarily English (most
+  new Act VII tales have Tagalog intros and endings); names, titles and UI are
+  bilingual EN/TL with automatic English fallback.
+- Saves are device-local (`localStorage`) with a rolling backup, export/import
+  and corruption recovery; no accounts or cloud sync.
+- Offline play requires one online load so the service worker can install and
+  finish its background asset warm-up; offline work was verified by stopping the
+  production server (not by airplane mode on a physical phone). The service
+  worker is registered in production builds only.
+- The install button appears when the browser fires `beforeinstallprompt`
+  (Chromium criteria: HTTPS/localhost, manifest, active service worker, user
+  engagement); other browsers use their own "Add to Home Screen" menu.
+- Native-device install/offline QA on real iOS/Android hardware was not
+  available in this environment; checks ran in the embedded desktop browser
+  (including 667×375 and 844×390 iframe viewports) and via the automated suite.
+- The 16 profile milestones and 7 frames are cosmetic/derived (no extra gold
+  rewards); showcase pins are cosmetic.
+- Act VII adds 11 finales for the former Endless-only bosses; totalling 123
+  playable stories (4 prologue + 119 Alamat).

@@ -879,6 +879,7 @@ export class Music {
   private step = 0;
   private nextTime = 0;
   private ducked = false;
+  private userVol = 0.7;
   private intensity: MusicIntensity = 0;
 
   // Continuous voices (drone + tension shimmer + air)
@@ -1040,6 +1041,15 @@ export class Music {
     this.tensionOsc = [];
   }
 
+  /** User music level, 0..1 (set from Settings → Audio). */
+  setUserVolume(vol: number) {
+    const v = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.7));
+    if (Math.abs(v - this.userVol) < 0.001) return;
+    this.userVol = v;
+    if (this.pending || this.ctx.state === "closed") return;
+    this.out.gain.setTargetAtTime(this.targetVol(), this.ctx.currentTime, 0.18);
+  }
+
   private targetVol(): number {
     const base =
       this.scene === "boss"
@@ -1049,7 +1059,7 @@ export class Music {
           : this.scene === "defeat"
             ? 0.58
             : 0.6;
-    return base * (this.ducked ? 0.26 : 1);
+    return base * (this.ducked ? 0.26 : 1) * this.userVol;
   }
 
   private tick() {

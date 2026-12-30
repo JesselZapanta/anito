@@ -74,7 +74,7 @@ function Stars({ n }: { n: number }) {
 
 /**
  * Story Mode — full-screen landscape library that combines the four original
- * prologue chapters and the 108 Alamat tales: filter/list pane on the left and
+ * prologue chapters and the 119 Alamat tales: filter/list pane on the left and
  * a single inline detail pane on the right (no modals, no page scroll).
  */
 export function StoryLibraryScreen(

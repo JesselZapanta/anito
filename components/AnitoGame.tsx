@@ -46,6 +46,13 @@ import {
   subscribeProfile,
   type Profile,
 } from "@/game/profile";
+import {
+  applyUpdate,
+  getPwaState,
+  getServerPwaState,
+  initPwa,
+  subscribePwa,
+} from "@/game/pwa";
 import type {
   CharacterId,
   HudState,
@@ -83,6 +90,8 @@ import {
   ShopScreen,
   TitleScreen,
 } from "./Menus";
+import { ProfileScreen } from "./Profile";
+import { SettingsScreen } from "./Settings";
 import { StoryLibraryScreen } from "./StoryLibrary";
 import { WorldMapScreen } from "./WorldMap";
 
@@ -93,7 +102,9 @@ type Screen =
   | "endless"
   | "characters"
   | "shop"
-  | "codex";
+  | "codex"
+  | "profile"
+  | "settings";
 
 const noopSubscribe = () => () => {};
 const getTouchClient = () =>
@@ -176,6 +187,11 @@ export default function AnitoGame() {
     getTouchClient,
     getTouchServer,
   );
+  const pwaState = useSyncExternalStore(
+    subscribePwa,
+    getPwaState,
+    getServerPwaState,
+  );
   const lang = profile.language;
   const t = makeT(lang);
   // The active hero is persisted in the profile — no hero picking before each game.
@@ -209,11 +225,22 @@ export default function AnitoGame() {
       },
     });
     engineRef.current = engine;
+    // Apply the saved audio mix and effects quality before the first interaction.
+    const saved = getProfile();
+    engine.setMuted(saved.muted);
+    engine.setMusicVolume(saved.musicVolume);
+    engine.setSfxVolume(saved.sfxVolume);
+    engine.setQuality(saved.quality);
 
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
+  }, []);
+
+  // PWA: register the service worker (production), capture install prompt, track updates.
+  useEffect(() => {
+    initPwa();
   }, []);
 
   // Fullscreen tracking
@@ -244,7 +271,7 @@ export default function AnitoGame() {
   useEffect(() => {
     if (phase !== "title") return;
     const scene: MusicScene =
-      screen === "characters" || screen === "codex"
+      screen === "characters" || screen === "codex" || screen === "profile"
         ? "hall"
         : screen === "story" || screen === "endless" || screen === "mapa"
           ? "story"
@@ -274,10 +301,20 @@ export default function AnitoGame() {
     }
   }, [screen]);
 
-  // Keep engine mute state in sync
+  // Keep engine mute, audio mix and effects quality in sync with the profile.
   useEffect(() => {
     engineRef.current?.setMuted(profile.muted);
   }, [profile.muted]);
+  useEffect(() => {
+    engineRef.current?.setMusicVolume(profile.musicVolume);
+  }, [profile.musicVolume]);
+  useEffect(() => {
+    engineRef.current?.setSfxVolume(profile.sfxVolume);
+  }, [profile.sfxVolume]);
+  useEffect(() => {
+    engineRef.current?.setQuality(profile.quality);
+    document.documentElement.dataset.quality = profile.quality;
+  }, [profile.quality]);
 
   // Stop movement input whenever we leave the action
   useEffect(() => {
@@ -526,6 +563,22 @@ export default function AnitoGame() {
       />
       <div className="film-grain pointer-events-none absolute inset-0 z-[5]" />
 
+      {pwaState.updateReady && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-3 z-[70] flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[#f2c14e]/50 bg-[#04100d]/95 px-3 py-1.5 text-[11px] font-semibold text-[#ffe6a3] shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur"
+        >
+          <span className="truncate">{t("settings.updateReady")}</span>
+          <button
+            type="button"
+            onClick={applyUpdate}
+            className="shrink-0 rounded-full bg-[#f2c14e] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1a0e03]"
+          >
+            {t("settings.reloadUpdate")}
+          </button>
+        </div>
+      )}
+
       {inRun && hud && (
         <Hud
           hud={hud}
@@ -646,6 +699,25 @@ export default function AnitoGame() {
 
       {phase === "title" && screen === "codex" && (
         <CodexScreen {...chrome} onBack={() => setScreen("title")} />
+      )}
+
+      {phase === "title" && screen === "profile" && (
+        <ProfileScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          activeChar={activeChar}
+          onOpenCharacters={() => setScreen("characters")}
+          onSound={(kind) => engineRef.current?.uiSound(kind)}
+        />
+      )}
+
+      {phase === "title" && screen === "settings" && (
+        <SettingsScreen
+          {...chrome}
+          onBack={() => setScreen("title")}
+          pwaState={pwaState}
+          onTestSfx={() => engineRef.current?.uiSound("select")}
+        />
       )}
 
       {phase === "levelup" && choices.length > 0 && (

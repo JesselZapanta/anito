@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/gen-pwa-assets.mjs && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "pwa:assets": "node scripts/gen-pwa-assets.mjs"
   },
   "dependencies": {
     "@fontsource/bebas-neue": "^6.0.0",

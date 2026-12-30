@@ -59,6 +59,7 @@ import type { TFunc, UIKey } from "@/game/i18n";
 import {
   MAX_PLAYER_NAME,
   WEAPON_MAX_LEVEL,
+  accountLevelInfo,
   activeItemSets,
   achievementProgress,
   bestKeyForEndless,
@@ -77,6 +78,7 @@ import {
   loadoutItemIds,
   mapUnlockHint,
   nextItemUpgradeCost,
+  profileFrameById,
   sanitizePlayerName,
   setPlayerName,
   sellGear,
@@ -100,6 +102,7 @@ import {
   InfinityIcon,
   LockIcon,
   MapIcon,
+  SettingsIcon,
   SoundOffIcon,
   SoundOnIcon,
   SwordsIcon,
@@ -335,7 +338,9 @@ type TitleScreenId =
   | "endless"
   | "characters"
   | "shop"
-  | "codex";
+  | "codex"
+  | "profile"
+  | "settings";
 
 const TITLE_ORDER: readonly TitleScreenId[] = [
   "story",
@@ -539,6 +544,13 @@ export function TitleScreen(
   const activeHeroLevel = getHeroLevel(profile, activeHero.id);
   const activeHeroRegion = REGIONS[activeHero.regionId];
   const activeHeroIdx = Math.max(0, unlockedHeroes.indexOf(activeHero.id));
+  const titleAvatar =
+    CHARACTERS[profile.avatarCharacter] &&
+    isCharacterUnlocked(profile.avatarCharacter, profile)
+      ? CHARACTERS[profile.avatarCharacter]
+      : activeHero;
+  const titleLevel = accountLevelInfo(profile);
+  const titleFrame = profileFrameById(profile.profileFrame);
   const cycleHero = (dir: number) => {
     if (unlockedHeroes.length < 2) return;
     const next =
@@ -865,6 +877,46 @@ export function TitleScreen(
       {/* Foreground UI */}
       <div className="title-content">
         <header className="title-top">
+          <div className="title-player-nav mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => onOpen("profile")}
+              className="title-profile-chip"
+              aria-label={t("title.profile")}
+              title={t("title.profile")}
+            >
+              <span
+                className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border-2 bg-black/50"
+                style={{ borderColor: titleFrame.accent }}
+              >
+                <Image
+                  src={titleAvatar.art}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="28px"
+                  className="object-cover object-top"
+                />
+              </span>
+              <span className="hidden min-w-0 flex-col text-left leading-none min-[520px]:flex">
+                <span className="max-w-[112px] truncate text-[10px] font-extrabold tracking-wide text-[#fff3d6]">
+                  {profile.playerName || loc(titleAvatar.nameL, lang)}
+                </span>
+                <span className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.16em] text-[#f2c14e]/85">
+                  {t("profile.level", { n: titleLevel.level })}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpen("settings")}
+              className="btn-icon !h-9 !w-9"
+              aria-label={t("title.settings")}
+              title={t("title.settings")}
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </button>
+          </div>
           <span className="hud-plaque">
             <span className="hud-plaque-inner">
               <CoinIcon className="h-4 w-4 text-[#f2c14e]" />

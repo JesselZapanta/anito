@@ -122,6 +122,9 @@ export class Sfx {
   private noiseBuf: AudioBuffer | null = null;
   private lastPlayed = new Map<string, number>();
   private muted = false;
+  /** User audio mix, 0..1 (separate from the global mute switch). */
+  private musicVol = 0.7;
+  private sfxVol = 0.85;
 
   // Voice
   private clipCache = new Map<string, HTMLAudioElement>();
@@ -176,6 +179,7 @@ export class Sfx {
 
         // Adaptive background soundtrack (synthesized live)
         this.music = new Music(this.ctx, this.master);
+        this.music.setUserVolume(this.musicVol);
         this.music.setScene(this.musicScene);
         this.music.setIntensity(this.musicIntensity);
       } catch {
@@ -218,6 +222,19 @@ export class Sfx {
     }
   }
 
+  /** Music level 0–100 (does not affect sound effects). */
+  setMusicVolume(percent: number) {
+    const v = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 70));
+    this.musicVol = v / 100;
+    this.music?.setUserVolume(this.musicVol);
+  }
+
+  /** Sound effects & voice level 0–100 (does not affect music). */
+  setSfxVolume(percent: number) {
+    const v = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 85));
+    this.sfxVol = v / 100;
+  }
+
   private now() {
     return typeof performance !== "undefined" ? performance.now() : Date.now();
   }
@@ -240,8 +257,9 @@ export class Sfx {
     osc.type = wave;
     osc.frequency.setValueAtTime(Math.max(20, f0), t);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const v = vol * this.sfxVol;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g);
     g.connect(destination ?? master);
@@ -271,8 +289,9 @@ export class Sfx {
     filt.frequency.setValueAtTime(Math.max(20, f0), t);
     filt.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = ctx.createGain();
+    const v = vol * this.sfxVol;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.01);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filt);
     filt.connect(g);
@@ -756,7 +775,7 @@ export class Sfx {
       };
       this.stopVoice();
       clip.currentTime = 0;
-      clip.volume = volume;
+      clip.volume = Math.max(0, Math.min(1, volume * this.sfxVol));
       this.currentClip = clip;
       const pr = clip.play();
       if (pr && typeof pr.catch === "function") {

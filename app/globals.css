@@ -3624,3 +3624,74 @@ button {
     font-size: 13px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/*  SESSION: title profile chip, settings sliders, low-effects mode    */
+/* ------------------------------------------------------------------ */
+
+.title-profile-chip {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 3px 0.6rem 3px 3px;
+  border-radius: 9999px;
+  border: 1px solid rgba(242, 193, 78, 0.32);
+  background: rgba(4, 16, 13, 0.62);
+  backdrop-filter: blur(6px);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+.title-profile-chip:hover {
+  border-color: rgba(242, 193, 78, 0.75);
+  background: rgba(242, 193, 78, 0.11);
+  transform: translateY(-1px);
+}
+.title-profile-chip:active {
+  transform: scale(0.97);
+}
+
+.settings-range {
+  accent-color: #f2c14e;
+  height: 1.35rem;
+  cursor: pointer;
+}
+.settings-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(242, 193, 78, 0.75),
+    rgba(244, 234, 210, 0.18)
+  );
+}
+.settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  height: 18px;
+  width: 18px;
+  border-radius: 999px;
+  border: 2px solid #1a0e03;
+  background: #ffe6a3;
+  box-shadow: 0 0 10px rgba(242, 193, 78, 0.55);
+}
+
+/* Low-effects mode (Settings → Display → Low): trim decorative CSS motion. */
+html[data-quality="low"] .title-firefly,
+html[data-quality="low"] .ember,
+html[data-quality="low"] .sky-star,
+html[data-quality="low"] .shooting-star,
+html[data-quality="low"] .mist-band,
+html[data-quality="low"] .plaque-shine,
+html[data-quality="low"] .plaque-sparks,
+html[data-quality="low"] .film-grain {
+  display: none !important;
+}
+html[data-quality="low"] .title-hero-bg-img,
+html[data-quality="low"] .title-hero-aura,
+html[data-quality="low"] .plaque-slot::after {
+  animation: none !important;
+}
