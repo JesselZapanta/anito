@@ -54,9 +54,11 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 - Every tale is **playable**: the engine builds a wave timeline from its
   encounters and spawns its boss at the end. First clears grant gold, gear,
   12 milestone relics and 8 story-unlocked heroes.
-- **Story Mode screen**: search, act / Prologue / region / difficulty filters,
-  pagination, one shared detail panel (narrative, objectives, encounters, boss,
-  rewards, references), hero picker and "View on Mapa".
+- **Full-screen master–detail Story Mode screen**: search, act / Prologue /
+  region / difficulty filters, fixed 12-per-page pagination, a bounded list pane
+  and a single inline detail pane (narrative, objectives, encounters, boss,
+  rewards, references), plus the persisted **active hero** chip and "View on
+  Mapa" — no hero picker before each game.
 
 ### Interactive Philippine map — Mapa
 - Geographically accurate archipelago built from **PSA/PSGC regional boundary
@@ -100,9 +102,10 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   eyes, horns, wings, tail, halo, flames, aura, fangs, cloak, crown, bones,
   shell, mask, orb, smoke) — every creature looks distinct in-game and on its
   generated codex card.
-- Bestiary filters by class / region / seen state and search; detail modal with
-  stats, lore, attacks, abilities, behaviour, spawn, loot and sources. Unseen
-  creatures show a locked entry.
+- Bestiary filters by class / region / seen state and search; **inline detail
+  pane (no modal)** with stats, lore, attacks, abilities, behaviour, spawn,
+  loot and sources. Unseen creatures show a locked entry. Achievements tab uses
+  a bounded scrollable grid with automatic rewards.
 
 ### 64 relics/items, sets, upgrades & loadout
 - Four loadout slots: **Talisman · Weapon Relic · Charm · Herb** (one equipped
@@ -113,10 +116,15 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   starting shield, slowing aura, ultimate recharge, gold rush).
 - **Item levels 1–5** upgraded with gold (+20% effect per level).
 - **9 set bonuses**, all equippable within the four slots (verified by tests).
-- Shop (**Tindahan**): Items tab (loadout strip, slot/owned filters, search,
-  equip/unequip, buy, upgrade, set tracking), Heroes tab (recruit 11 shop heroes),
-  Panday tab (forge ★–★5/Legendary gear + **Weapon Mastery** Lv 1–10, +6%
-  weapon damage per level).
+- Shop (**Tindahan**): full-height **master–detail** layout — Items tab (loadout
+  strip, slot/owned filters, search, bounded gallery of unique-art relics,
+  inline detail pane with equip/unequip, buy, upgrade and set tracking),
+  Heroes tab (recruit 11 shop heroes, inline detail), Panday tab (forge
+  ★–★5/Legendary gear + **Weapon Mastery** Lv 1–10, +6% weapon damage per
+  level). No modal popups and no "load more" infinite scroll.
+- Every one of the 58 expanded relics has its own hand-built SVG glyph, palette
+  and backdrop (`scripts/gen-art-items-expanded.mjs`); every one of the 19
+  expanded heroes has its own scene (`scripts/gen-art-characters-expanded.mjs`).
 - Legacy v3 relics migrate automatically into the new loadout.
 
 ### Combat systems
@@ -142,7 +150,8 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 - Profile v4 (same `localStorage` key, auto-migration from v3):
   gold, owned items, loadout, item levels, hero levels, weapon mastery, gear,
   completed chapters & tales, best times, discovered regions, seen enemies,
-  claimed achievements, lifetime stats.
+  claimed achievements, lifetime stats, and the persisted **active hero**
+  (`activeCharacter`, defaults to Babaylan, validated against unlocked heroes).
 - **44 achievements** across combat/story/exploration/collection/mastery —
   auto-completed with gold rewards and progress bars in Bestiary → Achievements.
 - **Endless Mode** on all 6 map themes with rotating regional boss sets, best
@@ -154,9 +163,22 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   enemies; mute controls respected; autoplay unlock on first gesture.
 - **Bilingual EN / TL** UI dictionary (all new screens translated).
 
-### Mobile-first & controls
-- Responsive layouts tested from 369px phones up to desktop; no horizontal
-  overflow; safe-area-aware viewport; scrollable menus; touch joystick
+### Full-screen landscape & mobile controls
+- **Landscape-first full-screen menus**: every menu (Title, Story, Mapa,
+  Endless, Tindahan, Characters, Bestiary) fills the viewport exactly — the
+  page itself never scrolls; lists, filters and detail panes scroll inside their
+  own bounded panes. No infinite scroll and no modal popups.
+- **Active hero on the landing page**: the current hero (art, name, level) is
+  shown on the title screen and can be cycled inline; clicking the portrait
+  opens Character Hall, where tapping any unlocked hero activates it. The
+  choice persists in the profile and is used for Story, Map and Endless — no
+  per-game hero picker.
+- **Rotate overlay**: phones held upright (portrait, ≤ 900px) see a
+  rotate-to-landscape prompt instead of a cramped portrait UI. Landscape phone
+  layouts (844×390 and 667×375 verified) use a compact two-column title layout
+  and short-height spacing for every menu.
+- Responsive layouts tested from 667×375 landscape phones to 1920×1080
+  desktop; no horizontal overflow; safe-area-aware viewport; touch joystick
   (bottom-left); large circular **Dodge / Active / Ultimate** buttons (bottom-
   right) with cooldown and charge rings; all HUD buttons are also clickable on
   desktop with keyboard hints.

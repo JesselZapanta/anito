@@ -77,6 +77,8 @@ export interface Profile {
   muted: boolean;
   /** Player-chosen call sign, stored on this device only. */
   playerName: string;
+  /** The hero used for every run (Story, Endless, Map) — chosen once, remembered. */
+  activeCharacter: CharacterId;
   gold: number;
   /** Every relic / item the player owns (collection). */
   ownedItems: ItemId[];
@@ -131,6 +133,7 @@ export const DEFAULT_PROFILE: Profile = {
   language: "en",
   muted: false,
   playerName: "",
+  activeCharacter: "babaylan",
   gold: 0,
   ownedItems: [],
   loadout: {},
@@ -284,6 +287,12 @@ function read(): Profile {
           p.unlockedCharacters?.includes(id as CharacterId),
       );
       const unlockedSet = new Set(unlockedCharacters);
+      const activeCharacter: CharacterId =
+        typeof p.activeCharacter === "string" &&
+        unlockedSet.has(p.activeCharacter) &&
+        p.activeCharacter in CHARACTERS
+          ? p.activeCharacter
+          : "babaylan";
       const equipped: Profile["equipped"] = {};
       for (const id of CHARACTER_ORDER) {
         const eq = p.equipped?.[id];
@@ -354,6 +363,7 @@ function read(): Profile {
         ...p,
         version: 4,
         playerName: sanitizePlayerName(p.playerName),
+        activeCharacter,
         ownedItems,
         loadout: sanitizeLoadout(p.loadout, ownedItems),
         itemLevels,
@@ -514,6 +524,18 @@ export function setPlayerName(name: string): string {
     write({ ...p, playerName: clean });
   }
   return clean;
+}
+
+/**
+ * Choose the active hero used for every mode (Story, Endless, Map).
+ * Only unlocked heroes can become active; returns false otherwise.
+ */
+export function setActiveCharacter(id: CharacterId): boolean {
+  const p = read();
+  if (!isCharacterUnlocked(id, p)) return false;
+  if (p.activeCharacter === id) return true;
+  write({ ...p, activeCharacter: id });
+  return true;
 }
 
 /** True when the browser allows persistence (localStorage usable). */

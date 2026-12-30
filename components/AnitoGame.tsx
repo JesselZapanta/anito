@@ -40,6 +40,7 @@ import {
   getWeaponMastery,
   loadoutItemIds,
   recordRun,
+  setActiveCharacter,
   setLanguage as setProfileLanguage,
   setMuted as setProfileMuted,
   subscribeProfile,
@@ -156,7 +157,6 @@ export default function AnitoGame() {
   const [rewards, setRewards] = useState<RunRewards | null>(null);
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [selectedChar, setSelectedChar] = useState<CharacterId>("babaylan");
   const [selectedChapter, setSelectedChapter] = useState<string>("ch1");
   const [selectedMap, setSelectedMap] = useState<MapId>("baryo");
   const [subtitle, setSubtitle] = useState<{
@@ -177,6 +177,13 @@ export default function AnitoGame() {
   );
   const lang = profile.language;
   const t = makeT(lang);
+  // The active hero is persisted in the profile — no hero picking before each game.
+  const activeChar: CharacterId = isCharUnlocked(profile.activeCharacter, profile)
+    ? profile.activeCharacter
+    : "babaylan";
+  const selectCharacter = useCallback((id: CharacterId) => {
+    if (setActiveCharacter(id)) engineRef.current?.uiSound("equip");
+  }, []);
 
   // Boot the engine once
   useEffect(() => {
@@ -495,7 +502,7 @@ export default function AnitoGame() {
           lang={lang}
           muted={profile.muted}
           isFullscreen={isFullscreen}
-          charId={selectedChar}
+          charId={activeChar}
           onPause={() => engineRef.current?.pause()}
           onToggleMute={toggleMute}
           onToggleFullscreen={() => {
@@ -520,6 +527,8 @@ export default function AnitoGame() {
       {phase === "title" && screen === "title" && (
         <TitleScreen
           {...chrome}
+          activeChar={activeChar}
+          onSelectChar={selectCharacter}
           onOpen={(s) => {
             engineRef.current?.uiSound("select");
             setScreen(s);
@@ -551,8 +560,7 @@ export default function AnitoGame() {
           onBack={() => setScreen("title")}
           selectedChapter={selectedChapter}
           onSelectChapter={setSelectedChapter}
-          selectedChar={selectedChar}
-          onSelectChar={setSelectedChar}
+          activeChar={activeChar}
           onStart={startStory}
           onOpenMap={() => setScreen("mapa")}
         />
@@ -562,8 +570,7 @@ export default function AnitoGame() {
         <WorldMapScreen
           {...chrome}
           onBack={() => setScreen("title")}
-          selectedChar={selectedChar}
-          onSelectChar={setSelectedChar}
+          activeChar={activeChar}
           onStart={startStory}
           onOpenStory={(storyId) => {
             setSelectedChapter(storyId);
@@ -577,6 +584,8 @@ export default function AnitoGame() {
           {...chrome}
           onBack={() => setScreen("title")}
           onSound={handleCharSound}
+          activeChar={activeChar}
+          onSelectChar={selectCharacter}
         />
       )}
 
@@ -586,8 +595,7 @@ export default function AnitoGame() {
           onBack={() => setScreen("title")}
           selectedMap={selectedMap}
           onSelectMap={setSelectedMap}
-          selectedChar={selectedChar}
-          onSelectChar={setSelectedChar}
+          activeChar={activeChar}
           onStart={startEndless}
         />
       )}
@@ -622,7 +630,7 @@ export default function AnitoGame() {
           onResume={() => engineRef.current?.resume()}
           onRestart={() => {
             const cfg = runConfigRef.current;
-            if (cfg) launchRun({ ...cfg, language: getProfile().language, relics: [...getProfile().ownedItems] });
+            if (cfg) launchRun(buildConfig(cfg.mode, cfg.mapId, activeChar, cfg.chapterId));
           }}
           onTitle={goHome}
         />
@@ -644,6 +652,20 @@ export default function AnitoGame() {
           }}
         />
       )}
+
+      {/* Landscape-only: phones held upright see a rotate prompt instead of a cramped portrait UI */}
+      <div className="rotate-overlay" role="alert">
+        <div className="rotate-phone" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="21" y="6" width="22" height="52" rx="6" />
+            <path d="M29 51h6" />
+            <path d="M54 18a24 24 0 0 1 0 28" opacity="0.7" />
+            <path d="M50 14l4 4 5-3" />
+          </svg>
+        </div>
+        <p className="rotate-title">{t("rotate.title")}</p>
+        <p className="rotate-sub">{t("rotate.sub")}</p>
+      </div>
     </main>
   );
 }

@@ -14,6 +14,7 @@ import {
   CHAPTER_ORDER,
   CHARACTERS,
   CHARACTER_ORDER,
+  ENDLESS_BOSSES,
   ENEMIES,
   ENEMY_ORDER,
   GEARS,
@@ -36,6 +37,7 @@ import {
   describeGear,
   describeItem,
   enemyArt,
+  enemyName,
   gearSlotName,
   getChapterDef,
   heroUpgradeCost,
@@ -90,7 +92,6 @@ import {
 import {
   ArrowLeftIcon,
   BagIcon,
-  BoltIcon,
   CheckIcon,
   CoinIcon,
   FlameIcon,
@@ -142,7 +143,7 @@ function LanguageToggle({
 }) {
   return (
     <div
-      className="flex items-center rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur-sm"
+      className="flex items-center rounded-full border border-white/15 bg-black/45 p-0.5 backdrop-blur-sm"
       role="group"
       aria-label="Language"
     >
@@ -152,7 +153,7 @@ function LanguageToggle({
           type="button"
           onClick={() => onChange(code)}
           aria-pressed={lang === code}
-          className={`rounded-full px-3 py-1 font-condensed text-base leading-none tracking-[0.14em] transition ${
+          className={`rounded-full px-2.5 py-0.5 font-condensed text-[13px] leading-none tracking-[0.12em] transition ${
             lang === code
               ? "bg-[#f2c14e] text-[#1a0e03]"
               : "text-[#f4ead2]/65 hover:text-[#ffe6a3]"
@@ -177,19 +178,19 @@ export function TopBar({
   showGold = false,
 }: MenuChromeProps & { onBack?: () => void; showGold?: boolean }) {
   return (
-    <div className="relative z-10 mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
+    <div className="relative z-10 mb-2 flex shrink-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {onBack && (
-          <button type="button" onClick={onBack} className="btn-ghost-sm">
-            <ArrowLeftIcon className="h-4 w-4" />
+          <button type="button" onClick={onBack} className="btn-xs-ghost">
+            <ArrowLeftIcon className="h-3.5 w-3.5" />
             {t("common.back")}
           </button>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {showGold && (
-          <span className="flex items-center gap-2 rounded-full border border-[#f2c14e]/35 bg-[#f2c14e]/10 px-3.5 py-1.5 font-condensed text-lg leading-none tracking-wider text-[#ffe6a3]">
-            <CoinIcon className="h-4 w-4 text-[#f2c14e]" />
+          <span className="flex items-center gap-1.5 rounded-full border border-[#f2c14e]/35 bg-[#f2c14e]/10 px-2.5 py-1 font-condensed text-base leading-none tracking-wider text-[#ffe6a3]">
+            <CoinIcon className="h-3.5 w-3.5 text-[#f2c14e]" />
             {profile.gold}
           </span>
         )}
@@ -197,29 +198,29 @@ export function TopBar({
         <button
           type="button"
           onClick={onToggleMute}
-          className="btn-icon"
+          className="btn-icon !h-8 !w-8"
           aria-label={profile.muted ? t("hud.unmute") : t("hud.mute")}
           title={profile.muted ? t("hud.unmute") : t("hud.mute")}
         >
           {profile.muted ? (
-            <SoundOffIcon className="h-5 w-5" />
+            <SoundOffIcon className="h-4 w-4" />
           ) : (
-            <SoundOnIcon className="h-5 w-5" />
+            <SoundOnIcon className="h-4 w-4" />
           )}
         </button>
         <button
           type="button"
           onClick={onToggleFullscreen}
-          className="btn-icon"
+          className="btn-icon !h-8 !w-8"
           aria-label={
             isFullscreen ? t("title.exitFullscreen") : t("title.fullscreen")
           }
           title={isFullscreen ? t("title.exitFullscreen") : t("title.fullscreen")}
         >
           {isFullscreen ? (
-            <FullscreenExitIcon className="h-5 w-5" />
+            <FullscreenExitIcon className="h-4 w-4" />
           ) : (
-            <FullscreenIcon className="h-5 w-5" />
+            <FullscreenIcon className="h-4 w-4" />
           )}
         </button>
       </div>
@@ -227,107 +228,84 @@ export function TopBar({
   );
 }
 
+/**
+ * Full-viewport menu shell: fills the entire landscape screen and never scrolls
+ * the page itself — each screen manages its own bounded inner panes instead.
+ */
 export function MenuFrame({
   bg,
   children,
+  className = "",
 }: {
   bg?: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="thin-scroll absolute inset-0 z-30 overflow-y-auto bg-[#04100d]">
+    <section
+      className={`menu-screen absolute inset-0 z-30 overflow-hidden bg-[#04100d] ${className}`}
+    >
       {bg && (
-        <div className="pointer-events-none fixed inset-0">
+        <div className="pointer-events-none absolute inset-0">
           <Image
             src={bg}
             alt=""
             fill
             unoptimized
             sizes="100vw"
-            className="object-cover object-center opacity-25"
+            className="object-cover object-center opacity-15"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#04100d]/80 via-[#04100d]/88 to-[#04100d]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#04100d]/88 via-[#04100d]/94 to-[#04100d]" />
         </div>
       )}
-      <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-8 sm:pt-6">
+      <div className="relative mx-auto flex h-full w-full max-w-[1800px] flex-col px-3 pb-2.5 pt-2 sm:px-4 sm:pb-3 sm:pt-2.5">
         {children}
       </div>
     </section>
   );
 }
 
-export function HeroPicker({
+/**
+ * Compact "Active hero" chip used by Story / Endless / Map. The hero is chosen
+ * once (persisted in the profile) — no hero picking before each game.
+ */
+export function ActiveHeroChip({
   t,
   lang,
   profile,
-  selected,
-  onSelect,
+  activeChar,
+  compact = false,
 }: {
   t: TFunc;
   lang: Language;
   profile: Profile;
-  selected: CharacterId;
-  onSelect: (id: CharacterId) => void;
+  activeChar: CharacterId;
+  compact?: boolean;
 }) {
+  const hero = CHARACTERS[activeChar] ?? CHARACTERS["babaylan"];
   return (
-    <div className="thin-scroll flex w-full min-w-0 max-w-full gap-2.5 overflow-x-auto pb-2">
-      {CHARACTER_ORDER.map((id) => {
-        const ch = CHARACTERS[id];
-        const unlocked = isCharacterUnlocked(id, profile);
-        const active = id === selected && unlocked;
-        return (
-          <button
-            key={id}
-            type="button"
-            disabled={!unlocked}
-            onClick={() => onSelect(id)}
-            className={`group relative flex w-[170px] shrink-0 flex-col overflow-hidden rounded-2xl border text-left transition ${
-              active
-                ? "border-[#f2c14e] bg-[#f2c14e]/10 shadow-[0_0_30px_rgba(242,193,78,0.18)]"
-                : unlocked
-                  ? "border-white/10 bg-black/30 hover:border-[#f2c14e]/50"
-                  : "cursor-not-allowed border-white/5 bg-black/40 opacity-75"
-            }`}
-          >
-            <div className="relative h-24 w-full overflow-hidden sm:h-28">
-              <Image
-                src={ch.art}
-                alt=""
-                fill
-                unoptimized
-                sizes="(max-width:640px) 180px, 240px"
-                className={`object-cover object-top transition duration-500 ${
-                  unlocked ? "group-hover:scale-105" : "grayscale"
-                }`}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-              {active && (
-                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#f2c14e] text-[#1a0e03]">
-                  <CheckIcon className="h-3.5 w-3.5" />
-                </span>
-              )}
-              {!unlocked && (
-                <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[#f4ead2]/80">
-                  <LockIcon className="h-4 w-4" />
-                </span>
-              )}
-            </div>
-            <div className="flex flex-1 flex-col p-3">
-              <p className="font-condensed text-[10px] uppercase tracking-[0.2em] text-[#f2c14e]/80">
-                {loc(ch.titleL, lang)}
-              </p>
-              <h4 className="font-display text-base font-extrabold text-[#fff3d6]">
-                {loc(ch.nameL, lang)}
-              </h4>
-              <p className="mt-1 text-[12px] leading-snug text-[#f4ead2]/70">
-                {unlocked
-                  ? loc(ch.perkL, lang)
-                  : `${t("story.heroLocked")} — ${loc(ch.unlockL, lang)}`}
-              </p>
-            </div>
-          </button>
-        );
-      })}
+    <div className="flex items-center gap-2 rounded-2xl border border-[#f2c14e]/25 bg-black/35 px-2 py-1.5">
+      <Image
+        src={hero.art}
+        alt=""
+        width={40}
+        height={40}
+        unoptimized
+        className="h-9 w-9 shrink-0 rounded-xl border border-[#f2c14e]/40 object-cover object-top"
+      />
+      <div className="min-w-0">
+        <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
+          {t("title.activeHero")}
+        </p>
+        <p className="truncate text-xs font-extrabold leading-tight text-[#fff3d6]">
+          {loc(hero.nameL, lang)}
+        </p>
+        {!compact && (
+          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#f4ead2]/50">
+            {t("title.heroLevel", { n: getHeroLevel(profile, activeChar) })}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -516,9 +494,11 @@ function ParolStar() {
 export function TitleScreen(
   props: MenuChromeProps & {
     onOpen: (screen: TitleScreenId) => void;
+    activeChar: CharacterId;
+    onSelectChar: (id: CharacterId) => void;
   },
 ) {
-  const { t, lang, profile, onOpen, ...chrome } = props;
+  const { t, lang, profile, onOpen, activeChar, onSelectChar, ...chrome } = props;
   const sceneRef = useRef<HTMLDivElement>(null);
   const menuRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeRef = useRef(0);
@@ -585,6 +565,19 @@ export function TitleScreen(
   const heroesUnlocked = CHARACTER_ORDER.filter((id) =>
     isCharacterUnlocked(id, profile),
   ).length;
+  const unlockedHeroes = CHARACTER_ORDER.filter((id) =>
+    isCharacterUnlocked(id, profile),
+  );
+  const activeHero = CHARACTERS[activeChar] ?? CHARACTERS["babaylan"];
+  const activeHeroIdx = Math.max(0, unlockedHeroes.indexOf(activeHero.id));
+  const cycleHero = (dir: number) => {
+    if (unlockedHeroes.length < 2) return;
+    const next =
+      unlockedHeroes[
+        (activeHeroIdx + dir + unlockedHeroes.length) % unlockedHeroes.length
+      ];
+    onSelectChar(next);
+  };
 
   const items: {
     id: TitleScreenId;
@@ -1136,6 +1129,57 @@ export function TitleScreen(
                 : t("title.localSave")}
             </span>
           </div>
+
+          {/* Current hero (persisted) — switch inline with the arrows, no per-game picking */}
+          <div className="title-active flex w-fit max-w-full items-center gap-2 rounded-2xl border border-[#f2c14e]/30 bg-[#03100d]/75 px-2.5 py-1.5 text-left backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => cycleHero(-1)}
+              disabled={unlockedHeroes.length < 2}
+              aria-label={t("title.switchHero")}
+              title={t("title.switchHero")}
+              className="title-switch flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg leading-none text-[#ffe6a3] transition hover:border-[#f2c14e] disabled:opacity-30"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpen("characters")}
+              title={t("hero.changeInHall")}
+              aria-label={t("hero.changeInHall")}
+              className="title-active-art-btn"
+            >
+              <Image
+                src={activeHero.art}
+                alt=""
+                width={44}
+                height={44}
+                unoptimized
+                className="title-active-art h-10 w-10 rounded-xl border border-[#f2c14e]/45 object-cover object-top"
+              />
+            </button>
+            <div className="min-w-0">
+              <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/80">
+                {t("title.activeHero")}
+              </p>
+              <p className="truncate font-display text-sm font-extrabold leading-tight text-[#fff3d6]">
+                {loc(activeHero.nameL, lang)}
+                <span className="ml-1 font-condensed text-[11px] font-normal tracking-wider text-[#ffe6a3]/75">
+                  · {t("title.heroLevel", { n: getHeroLevel(profile, activeHero.id) })}
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => cycleHero(1)}
+              disabled={unlockedHeroes.length < 2}
+              aria-label={t("title.switchHero")}
+              title={t("title.switchHero")}
+              className="title-switch flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg leading-none text-[#ffe6a3] transition hover:border-[#f2c14e] disabled:opacity-30"
+            >
+              ›
+            </button>
+          </div>
         </div>
 
         <div className="title-spacer" />
@@ -1255,8 +1299,7 @@ export function EndlessScreen(
     onBack: () => void;
     selectedMap: MapId;
     onSelectMap: (id: MapId) => void;
-    selectedChar: CharacterId;
-    onSelectChar: (id: CharacterId) => void;
+    activeChar: CharacterId;
     onStart: (mapId: MapId, charId: CharacterId) => void;
   },
 ) {
@@ -1267,21 +1310,21 @@ export function EndlessScreen(
     onBack,
     selectedMap,
     onSelectMap,
-    selectedChar,
-    onSelectChar,
+    activeChar,
     onStart,
     ...chrome
   } = props;
-  const selMap: MapId = isMapUnlocked(selectedMap, profile)
-    ? selectedMap
-    : "baryo";
-  const chosenChar: CharacterId = isCharacterUnlocked(selectedChar, profile)
-    ? selectedChar
-    : "babaylan";
+  const selMap: MapId = isMapUnlocked(selectedMap, profile) ? selectedMap : "baryo";
+  const chosenChar: CharacterId =
+    CHARACTERS[activeChar] && isCharacterUnlocked(activeChar, profile)
+      ? activeChar
+      : "babaylan";
   const best = profile.bestTimes[bestKeyForEndless(selMap)] ?? 0;
+  const map = MAPS[selMap];
+  const bosses = ENDLESS_BOSSES[selMap] ?? [map.bossId];
 
   return (
-    <MenuFrame bg={MAPS[selMap].art}>
+    <MenuFrame bg={map.art}>
       <TopBar
         {...chrome}
         t={t}
@@ -1291,140 +1334,164 @@ export function EndlessScreen(
         showGold
       />
 
-      <header className="mb-5">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-[#8ff2e0]/90">
-          <InfinityIcon className="h-4 w-4" />
+      <div className="flex shrink-0 items-center gap-2">
+        <h1 className="menu-title text-xl sm:text-2xl">{t("endless.title")}</h1>
+        <span className="hidden text-[9px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/85 md:inline">
           {t("endless.eyebrow")}
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-[#fff3c4] sm:text-4xl">
-          {t("endless.title")}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#f4ead2]/65">
+        </span>
+        <span className="ml-auto hidden max-w-md truncate text-[10px] text-[#f4ead2]/55 lg:block">
           {t("endless.sub")}
-        </p>
-      </header>
+        </span>
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="min-w-0">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
-            {t("endless.map")}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {MAP_ORDER.map((id) => {
-              const map = MAPS[id];
-              const open = isMapUnlocked(id, profile);
-              const active = id === selMap;
-              const mapBest = profile.bestTimes[bestKeyForEndless(id)] ?? 0;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onSelectMap(id)}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition ${
-                    active
-                      ? "border-[#8ff2e0]/80 bg-[#8ff2e0]/[0.06] shadow-[0_0_34px_rgba(143,242,224,0.14)]"
-                      : open
-                        ? "border-white/10 bg-black/35 hover:border-[#8ff2e0]/45"
-                        : "border-white/5 bg-black/40"
-                  }`}
-                >
-                  <div className="relative h-32 w-full overflow-hidden sm:h-36">
-                    <Image
-                      src={map.art}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="(max-width:640px) 100vw, 380px"
-                      className={`object-cover transition duration-500 ${
-                        open ? "group-hover:scale-105" : "opacity-50 grayscale"
-                      }`}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-                    {!open && (
-                      <span className="absolute inset-0 flex items-center justify-center">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[#f4ead2]/85">
-                          <LockIcon className="h-5 w-5" />
-                        </span>
+      <div className="mt-2 grid min-h-0 flex-1 grid-cols-[minmax(0,1.3fr)_minmax(230px,0.7fr)] gap-2.5">
+        {/* Map grid — 6 themed maps, bounded inside its own pane */}
+        <div className="pane thin-scroll pane-scroll grid grid-cols-2 content-start gap-2 p-2 sm:grid-cols-3">
+          {MAP_ORDER.map((id) => {
+            const m = MAPS[id];
+            const open = isMapUnlocked(id, profile);
+            const active = id === selMap;
+            const mapBest = profile.bestTimes[bestKeyForEndless(id)] ?? 0;
+            const req = mapUnlockHint(id);
+            const reqCh = req && req !== "story" ? CHAPTERS[req] : undefined;
+            const mapBosses = ENDLESS_BOSSES[id] ?? [m.bossId];
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectMap(id)}
+                className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition ${
+                  active
+                    ? "border-[#8bead8]/80 bg-[#8bead8]/[0.07] shadow-[0_0_22px_rgba(143,242,224,0.12)]"
+                    : open
+                      ? "border-white/10 bg-black/35 hover:border-[#8bead8]/50"
+                      : "border-white/5 bg-black/40"
+                }`}
+              >
+                <div className="relative h-16 w-full overflow-hidden sm:h-20">
+                  <Image
+                    src={m.art}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="(max-width:640px) 50vw, 240px"
+                    className={`object-cover transition duration-500 ${
+                      open ? "group-hover:scale-105" : "opacity-40 grayscale"
+                    }`}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-[#07120f]/25 to-transparent" />
+                  <h3 className="absolute inset-x-2 bottom-1 truncate font-display text-sm font-extrabold text-[#fff3d6] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                    {loc(m.nameL, lang)}
+                  </h3>
+                  {!open && (
+                    <span className="absolute inset-0 flex items-center justify-center">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[#f4ead2]/85">
+                        <LockIcon className="h-4 w-4" />
                       </span>
-                    )}
-                    {active && open && (
-                      <span className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#8ff2e0] text-[#062220]">
-                        <CheckIcon className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  {active && open && (
+                    <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#8bead8] text-[#062220]">
+                      <CheckIcon className="h-3 w-3" />
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col p-2">
+                  <p className="line-clamp-2 text-[10px] leading-snug text-[#f4ead2]/65">
+                    {loc(m.descL, lang)}
+                  </p>
+                  <div className="mt-1.5 flex items-center justify-between gap-1 text-[8px] font-bold uppercase tracking-[0.1em]">
+                    <span className="truncate text-[#8ff2e0]/80">
+                      {t("endless.best")}:{" "}
+                      <span className="font-condensed text-[11px] tracking-wider text-[#c9fff5]">
+                        {mapBest > 0 ? fmtTime(mapBest) : "—"}
                       </span>
-                    )}
-                    <div className="absolute bottom-2 left-3 right-3">
-                      <h3 className="font-display text-lg font-extrabold text-[#fff3d6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                        {loc(map.nameL, lang)}
-                      </h3>
-                      <p className="text-[11px] text-[#ffe6a3]/80">
-                        {loc(map.tagL, lang)}
-                      </p>
-                    </div>
+                    </span>
+                    <span className="shrink-0 text-[#ffd9a8]/80">★ {mapBosses.length}</span>
                   </div>
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <p className="text-xs leading-relaxed text-[#f4ead2]/70">
-                      {loc(map.descL, lang)}
+                  {!open && (
+                    <p className="mt-1 text-[9px] leading-snug text-[#ffe6a3]/80">
+                      {reqCh
+                        ? t("endless.lockedMap", {
+                            chapter: `${t("story.chapterLabel", { n: reqCh.index })} · ${loc(reqCh.titleL, lang)}`,
+                          })
+                        : t("endless.mapLocked")}
                     </p>
-                    <div className="mt-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.16em]">
-                      <span className="text-[#8ff2e0]/80">
-                        {t("endless.best")}:{" "}
-                        <span className="font-condensed text-sm tracking-wider text-[#c9fff5]">
-                          {mapBest > 0 ? fmtTime(mapBest) : t("endless.noBest")}
-                        </span>
-                      </span>
-                    </div>
-                    {!open && (() => {
-                      const req = mapUnlockHint(id);
-                      const reqCh = req && req !== "story" ? CHAPTERS[req] : undefined;
-                      return (
-                        <p className="mt-2 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-[11px] text-[#ffe6a3]/80">
-                          {reqCh
-                            ? t("endless.lockedMap", {
-                                chapter: `${t("story.chapterLabel", { n: reqCh.index })} · ${loc(reqCh.titleL, lang)}`,
-                              })
-                            : t("endless.mapLocked")}
-                        </p>
-                      );
-                    })()}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-xs leading-relaxed text-[#f4ead2]/65">
-            {t("endless.desc")}
-          </p>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="min-w-0 rounded-3xl border border-white/10 bg-black/40 p-5 backdrop-blur-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
-            {t("endless.chooseHero")}
-          </p>
-          <div className="mt-3">
-            <HeroPicker
-              t={t}
-              lang={lang}
-              profile={profile}
-              selected={chosenChar}
-              onSelect={onSelectChar}
-            />
+        {/* Selected map summary + active hero + start (no hero picker) */}
+        <div className="pane flex min-h-0 flex-col">
+          <div className="thin-scroll pane-scroll flex-1 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/85">
+                {t("endless.map")}
+              </p>
+              <ActiveHeroChip
+                t={t}
+                lang={lang}
+                profile={profile}
+                activeChar={chosenChar}
+                compact
+              />
+            </div>
+            <div className="relative mt-2 h-20 w-full overflow-hidden rounded-xl border border-white/10 sm:h-24">
+              <Image
+                src={map.art}
+                alt=""
+                fill
+                unoptimized
+                sizes="360px"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#04100d] via-transparent to-transparent" />
+              <div className="absolute bottom-1.5 left-2 right-2">
+                <p className="font-display text-base font-extrabold leading-tight text-[#fff3d6] drop-shadow">
+                  {loc(map.nameL, lang)}
+                </p>
+                <p className="text-[10px] text-[#ffe6a3]/80">{loc(map.tagL, lang)}</p>
+              </div>
+            </div>
+            <p className="mt-2 text-[11px] leading-snug text-[#f4ead2]/70">
+              {loc(map.descL, lang)}
+            </p>
+            <p className="mt-2 text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#8bead8]/80">
+              {t("endless.bosses")}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {bosses.map((b) => (
+                <span
+                  key={b}
+                  className="rounded-full border border-[#ff8a3d]/35 bg-[#ff8a3d]/10 px-2 py-0.5 text-[10px] font-semibold text-[#ffd9a8]"
+                >
+                  ★ {enemyName(b, lang)}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] leading-snug text-[#f4ead2]/50">
+              {t("endless.desc")}
+            </p>
           </div>
-          <div className="mt-4 flex items-center justify-between rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-xs text-[#f4ead2]/65">
-            <span>
-              {loc(MAPS[selMap].nameL, lang)} · {loc(CHARACTERS[chosenChar].nameL, lang)}
-            </span>
-            <span className="font-condensed text-base tracking-wider text-[#8ff2e0]">
-              {best > 0 ? fmtTime(best) : t("endless.noBest")}
-            </span>
+          <div className="flex shrink-0 flex-col gap-1.5 border-t border-[#8bead8]/15 bg-black/35 p-2">
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-[10px] text-[#f4ead2]/65">
+              <span className="truncate">{loc(map.nameL, lang)}</span>
+              <span className="font-condensed text-sm tracking-wider text-[#8ff2e0]">
+                {best > 0 ? fmtTime(best) : t("endless.noBest")}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onStart(selMap, chosenChar)}
+              className="btn-xs-gold w-full !py-2 !text-base"
+            >
+              <InfinityIcon className="h-4 w-4" />
+              {t("endless.start")}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onStart(selMap, chosenChar)}
-            className="btn-gold-sm mt-4 w-full"
-          >
-            <InfinityIcon className="h-5 w-5" />
-            {t("endless.start")}
-          </button>
         </div>
       </div>
     </MenuFrame>
@@ -1445,15 +1512,15 @@ export function ShopScreen(
 ) {
   const { t, lang, profile, onBack, onBuy, onRecruit, onForge, ...chrome } = props;
   const [tab, setTab] = useState<"relics" | "heroes" | "forge">("relics");
-  const [failedId, setFailedId] = useState<ItemId | null>(null);
-  const [failedRecruit, setFailedRecruit] = useState<CharacterId | null>(null);
-  const [forgeResult, setForgeResult] = useState<GearInstance | null>(null);
-  const [forgeFailed, setForgeFailed] = useState(false);
   const [slotFilter, setSlotFilter] = useState<"all" | "talisman" | "weapon" | "charm" | "herb">("all");
   const [ownFilter, setOwnFilter] = useState<"all" | "owned" | "shop">("all");
   const [query, setQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState(12);
+  const [selItem, setSelItem] = useState<ItemId>("anting");
+  const [selHero, setSelHero] = useState<CharacterId>("bagani");
   const [itemFlash, setItemFlash] = useState<{ id: ItemId; kind: "ok" | "bad" } | null>(null);
+  const [failedRecruit, setFailedRecruit] = useState<CharacterId | null>(null);
+  const [forgeResult, setForgeResult] = useState<GearInstance | null>(null);
+  const [forgeFailed, setForgeFailed] = useState(false);
 
   const tallies = { talisman: 0, weapon: 0, charm: 0, herb: 0 };
   for (const id of profile.ownedItems) {
@@ -1475,19 +1542,30 @@ export function ShopScreen(
       it.nameL.en.toLowerCase().includes(q) ||
       (it.nameL.tl ?? "").toLowerCase().includes(q) ||
       (it.loreL.en ?? "").toLowerCase().includes(q) ||
-      (it.loreL.tl ?? "").toLowerCase().includes(q) ||
       (it.descL.en ?? "").toLowerCase().includes(q)
     );
   });
-  const shown = filteredItems.slice(0, visibleCount);
+  const item = ITEMS[selItem];
+  const itemOwned = profile.ownedItems.includes(selItem);
+  const itemLevel = itemOwned ? getItemLevel(profile, selItem) : 1;
+  const itemUpCost = nextItemUpgradeCost(profile, selItem);
+  const itemIsWorn = worn.has(selItem);
+  const itemSet = item?.setId ? ITEM_SETS.find((s) => s.id === item.setId) : undefined;
+  const itemFlashState = itemFlash?.id === selItem ? itemFlash.kind : null;
 
-  const flash = (id: ItemId, kind: "ok" | "bad") => {
+  const hero = CHARACTERS[selHero] ?? CHARACTERS["bagani"];
+  const heroUnlocked = isCharacterUnlocked(hero.id, profile);
+
+  const flashItem = (id: ItemId, kind: "ok" | "bad") => {
     setItemFlash({ id, kind });
-    window.setTimeout(() => setItemFlash((f) => (f && f.id === id ? null : f)), 1800);
+    window.setTimeout(
+      () => setItemFlash((f) => (f && f.id === id && f.kind === kind ? null : f)),
+      1700,
+    );
   };
 
   return (
-    <MenuFrame>
+    <MenuFrame bg="/art/shop-header.svg">
       <TopBar
         {...chrome}
         t={t}
@@ -1497,523 +1575,628 @@ export function ShopScreen(
         showGold
       />
 
-      <div className="relative mb-4 overflow-hidden rounded-3xl border border-[#f2c14e]/25 shadow-[0_24px_70px_rgba(0,0,0,0.5)]">
-        <div className="relative h-44 w-full sm:h-56">
-          <Image
-            src="/art/shop-header.svg"
-            alt=""
-            fill
-            unoptimized
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#04100d] via-[#04100d]/90 to-[#04100d]/15" />
-          <div className="absolute inset-0 flex flex-col justify-center px-5 sm:px-8">
-            <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-[#f2c14e]/90">
-              {t("shop.eyebrow")}
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-black text-[#fff3c4] drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)] sm:text-4xl">
-              {t("shop.title")}
-            </h1>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#f4ead2]/80 sm:text-sm">
-              {t("shop.sub")}
-            </p>
-          </div>
+      {/* Slim header + tabs */}
+      <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-2">
+        <h1 className="menu-title text-xl sm:text-2xl">{t("shop.title")}</h1>
+        <span className="hidden text-[9px] font-bold uppercase tracking-[0.22em] text-[#f2c14e]/80 lg:inline">
+          {t("shop.eyebrow")}
+        </span>
+        <div className="ml-auto flex items-center gap-1.5">
+          {(
+            [
+              ["relics", t("shop.tabRelics"), <BagIcon key="i" className="h-3.5 w-3.5" />],
+              ["heroes", t("shop.tabHeroes"), <SwordsIcon key="i" className="h-3.5 w-3.5" />],
+              ["forge", t("shop.tabForge"), <FlameIcon key="i" className="h-3.5 w-3.5" />],
+            ] as const
+          ).map(([key, label, icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-condensed text-sm uppercase leading-none tracking-[0.1em] transition ${
+                tab === key
+                  ? "border-[#ffe6a3]/70 bg-gradient-to-b from-[#f7cf68] to-[#c98826] text-[#1a0e03] shadow-[0_6px_18px_rgba(242,193,78,0.25)]"
+                  : "border-white/12 bg-black/35 text-[#f4ead2]/75 hover:border-[#f2c14e]/50 hover:text-[#ffe6a3]"
+              }`}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Shop tabs */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {(
-          [
-            ["relics", t("shop.tabRelics"), <BagIcon key="i" className="h-4 w-4" />],
-            ["heroes", t("shop.tabHeroes"), <SwordsIcon key="i" className="h-4 w-4" />],
-            ["forge", t("shop.tabForge"), <FlameIcon key="i" className="h-4 w-4" />],
-          ] as const
-        ).map(([key, label, icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-condensed text-lg uppercase tracking-[0.14em] transition ${
-              tab === key
-                ? "border-[#ffe6a3]/70 bg-gradient-to-b from-[#f7cf68] to-[#c98826] text-[#1a0e03] shadow-[0_8px_26px_rgba(242,193,78,0.28)]"
-                : "border-white/12 bg-black/35 text-[#f4ead2]/75 hover:border-[#f2c14e]/50 hover:text-[#ffe6a3]"
-            }`}
-          >
-            {icon}
-            {label}
-          </button>
-        ))}
-      </div>
-
+      {/* ============================ ITEMS TAB ============================ */}
       {tab === "relics" && (
-        <>
-          <div className="mb-4 rounded-3xl border border-[#f2c14e]/20 bg-black/40 p-4 backdrop-blur-sm">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#f2c14e]/80">
-                  {t("shop.loadout")}
-                </p>
-                <p className="mt-0.5 text-sm italic text-[#ffe6a3]/80">{t("shop.keeper")}</p>
-              </div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f4ead2]/50">
-                {t("shop.itemsOwned", { owned: profile.ownedItems.length, total: ITEM_ORDER.length })}
-              </p>
-            </div>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {ITEM_SLOT_ORDER.map((slot) => {
-                const id = profile.loadout[slot];
-                const def = id ? ITEMS[id] : undefined;
-                return (
-                  <div
-                    key={slot}
-                    className={`rounded-2xl border p-2.5 ${
-                      def
-                        ? "border-[#f2c14e]/30 bg-[#f2c14e]/[0.06]"
-                        : "border-dashed border-white/15 bg-black/20"
-                    }`}
-                  >
-                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
-                      {itemSlotName(slot, lang)}
-                    </p>
-                    {def && id ? (
-                      <div className="mt-1.5 flex items-center gap-2.5">
-                        <Image
-                          src={def.art}
-                          alt=""
-                          width={44}
-                          height={44}
-                          unoptimized
-                          className="h-11 w-11 shrink-0 rounded-xl object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-extrabold text-[#fff3d6]">
-                            {loc(def.nameL, lang)}
-                          </p>
-                          <p
-                            className={`font-condensed text-[11px] tracking-wider rarity-t${def.rarity}`}
-                          >
-                            {itemRarityLabel(def.rarity, lang)} ·{" "}
-                            {t("shop.levelShort", { n: getItemLevel(profile, id) })}
-                          </p>
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+          {/* Loadout strip: 4 slots */}
+          <div className="grid shrink-0 grid-cols-4 gap-1.5">
+            {ITEM_SLOT_ORDER.map((slot) => {
+              const id = profile.loadout[slot];
+              const def = id ? ITEMS[id] : undefined;
+              return (
+                <div
+                  key={slot}
+                  className={`flex min-w-0 items-center gap-1.5 rounded-xl border px-1.5 py-1 ${
+                    def
+                      ? "border-[#f2c14e]/30 bg-[#f2c14e]/[0.06]"
+                      : "border-dashed border-white/15 bg-black/20"
+                  }`}
+                >
+                  {def && id ? (
+                    <>
+                      <Image
+                        src={def.art}
+                        alt=""
+                        width={34}
+                        height={34}
+                        unoptimized
+                        className="h-8 w-8 shrink-0 rounded-lg object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[7.5px] font-bold uppercase tracking-[0.16em] text-[#f2c14e]/75">
+                          {itemSlotName(slot, lang)}
+                        </p>
+                        <p className="truncate text-[11px] font-extrabold leading-tight text-[#fff3d6]">
+                          {loc(def.nameL, lang)}
+                        </p>
+                        <div className="flex items-center gap-1 text-[9px]">
+                          <span className={`font-condensed tracking-wider rarity-t${def.rarity}`}>
+                            {itemRarityLabel(def.rarity, lang)}
+                          </span>
+                          <span className="text-[#f4ead2]/45">· Lv {getItemLevel(profile, id)}</span>
                           <button
                             type="button"
                             onClick={() => {
                               unequipItem(slot);
-                              flash(id, "ok");
+                              flashItem(id, "ok");
                             }}
-                            className="mt-0.5 text-[10px] font-semibold text-[#ffb3a8]/80 hover:underline"
+                            className="ml-auto rounded-full border border-white/10 px-1.5 text-[8px] uppercase text-[#ffb3a8]/80 hover:border-[#ffb3a8]/50"
                           >
-                            {t("shop.unequip")}
+                            ×
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <p className="mt-1.5 text-[11px] italic text-[#f4ead2]/40">
+                    </>
+                  ) : (
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[7.5px] font-bold uppercase tracking-[0.16em] text-[#f2c14e]/75">
+                        {itemSlotName(slot, lang)}
+                      </p>
+                      <p className="truncate text-[10px] italic text-[#f4ead2]/35">
                         {t("shop.loadoutEmpty")}
                       </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {activeSets.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {activeSets.map(({ set }) => (
-                  <span
-                    key={set.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#7ee0a8]/35 bg-[#7ee0a8]/10 px-2.5 py-1 text-[10px] font-bold text-[#a9f2c8]"
-                    title={loc(set.bonusL, lang)}
-                  >
-                    <CheckIcon className="h-3 w-3" />
-                    {loc(set.nameL, lang)} · {t("shop.setBonus")}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <p className="max-w-md text-xs text-[#f4ead2]/60">{t("shop.itemsIntro")}</p>
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              {(["all", "talisman", "weapon", "charm", "herb"] as const).map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => {
-                    setSlotFilter(slot);
-                    setVisibleCount(12);
-                  }}
-                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                    slotFilter === slot
-                      ? "border-[#f2c14e] bg-[#f2c14e] text-[#1a0e03]"
-                      : "border-white/12 bg-black/30 text-[#f4ead2]/65 hover:border-[#f2c14e]/50"
-                  }`}
-                >
-                  {slot === "all" ? t("shop.filterAll") : itemSlotName(slot, lang)}
-                  {slot !== "all" && (
-                    <span className="ml-1 opacity-60">{tallies[slot]}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setVisibleCount(12);
-              }}
-              placeholder={t("codex.searchPlaceholder")}
-              className="w-full max-w-xs rounded-xl border border-white/15 bg-[#04100d]/80 px-3 py-1.5 text-xs text-[#fff3d6] outline-none placeholder:text-[#f4ead2]/35 focus:border-[#f2c14e]/70"
-            />
-            {(["all", "owned", "shop"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => {
-                  setOwnFilter(f);
-                  setVisibleCount(12);
-                }}
-                className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                  ownFilter === f
-                    ? "border-[#8bead8] bg-[#8bead8]/15 text-[#c9fff5]"
-                    : "border-white/12 bg-black/30 text-[#f4ead2]/60 hover:border-[#8bead8]/50"
-                }`}
-              >
-                {f === "all" ? t("shop.filterAll") : f === "owned" ? t("shop.filterOwned") : t("shop.filterUnowned")}
-              </button>
-            ))}
-            <span className="ml-auto text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f4ead2]/45">
-              {filteredItems.length}/{ITEM_ORDER.length}
-            </span>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((id) => {
-              const item = ITEMS[id];
-              const owned = profile.ownedItems.includes(id);
-              const affordable = profile.gold >= item.cost;
-              const failed = failedId === id;
-              const lv = owned ? getItemLevel(profile, id) : 1;
-              const upCost = nextItemUpgradeCost(profile, id);
-              const isWorn = worn.has(id);
-              const set = item.setId ? ITEM_SETS.find((s) => s.id === item.setId) : undefined;
-              const flashState = itemFlash?.id === id ? itemFlash.kind : null;
-              return (
-                <div
-                  key={id}
-                  className={`flex flex-col overflow-hidden rounded-2xl border bg-gradient-to-b from-[#10231d] to-[#07120f] transition ${
-                    isWorn
-                      ? "border-[#f2c14e]/60 shadow-[0_0_24px_rgba(242,193,78,0.12)]"
-                      : owned
-                        ? "border-[#7ee0a8]/35"
-                        : "border-[#f2c14e]/20 hover:border-[#f2c14e]/50"
-                  }`}
-                >
-                  <div className="relative h-36 w-full overflow-hidden">
-                    <Image
-                      src={item.art}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="(max-width:640px) 100vw, 340px"
-                      className="object-cover object-center transition duration-500 hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-                    <span
-                      className={`absolute left-2.5 top-2.5 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 font-condensed text-[11px] tracking-wider rarity-t${item.rarity}`}
-                    >
-                      {itemRarityLabel(item.rarity, lang)}
-                    </span>
-                    <span className="absolute left-2.5 bottom-2 rounded-full border border-white/10 bg-black/65 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/75">
-                      {itemSlotName(item.slot, lang)}
-                    </span>
-                    {isWorn && (
-                      <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-[#f2c14e] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#1a0e03]">
-                        <CheckIcon className="h-2.5 w-2.5" />
-                        {t("shop.equipped")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-display text-base font-extrabold leading-tight text-[#fff3d6]">
-                        {loc(item.nameL, lang)}
-                      </h3>
-                      {owned && (
-                        <div className="mt-1 flex shrink-0 gap-0.5" title={t("shop.levelShort", { n: lv })}>
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <span
-                              key={i}
-                              className={`h-1.5 w-1.5 rounded-full ${i < lv ? "bg-[#f2c14e]" : "bg-white/12"}`}
-                            />
-                          ))}
-                        </div>
-                      )}
                     </div>
-                    <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[#ffe6a3]">
-                      {owned ? describeItem(item, lv, lang) : loc(item.descL, lang)}
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] gap-2.5">
+            {/* Item picker */}
+            <div className="pane flex min-h-0 flex-col">
+              <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-white/10 p-1.5">
+                <div className="thin-scroll chip-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+                  {(["all", "talisman", "weapon", "charm", "herb"] as const).map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setSlotFilter(slot)}
+                      className={`btn-xs-ghost shrink-0 !px-2 !py-1 !text-[9.5px] ${
+                        slotFilter === slot ? "!border-[#f2c14e] !bg-[#f2c14e] !text-[#1a0e03]" : ""
+                      }`}
+                    >
+                      {slot === "all" ? t("shop.filterAll") : itemSlotName(slot, lang)}
+                      {slot !== "all" && <span className="opacity-60">{tallies[slot]}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {(["all", "owned", "shop"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setOwnFilter(f)}
+                      className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] transition ${
+                        ownFilter === f
+                          ? "border-[#8bead8] bg-[#8bead8]/15 text-[#c9fff5]"
+                          : "border-white/12 bg-black/30 text-[#f4ead2]/55 hover:border-[#8bead8]/50"
+                      }`}
+                    >
+                      {f === "all" ? t("shop.filterAll") : f === "owned" ? t("shop.filterOwned") : t("shop.filterUnowned")}
+                    </button>
+                  ))}
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t("shop.searchItems")}
+                    className="field !w-[100px] !py-1 !text-[10px] sm:!w-[130px]"
+                  />
+                </div>
+              </div>
+              <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-3 content-start gap-1.5 p-1.5 sm:grid-cols-4 xl:grid-cols-5">
+                {filteredItems.map((id) => {
+                  const it = ITEMS[id];
+                  const owned = profile.ownedItems.includes(id);
+                  const isWorn = worn.has(id);
+                  const active = id === selItem;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setSelItem(id);
+                        setItemFlash(null);
+                      }}
+                      title={loc(it.nameL, lang)}
+                      className={`group relative flex min-w-0 flex-col overflow-hidden rounded-xl border text-left transition ${
+                        active
+                          ? "border-[#f2c14e] bg-[#f2c14e]/[0.1] shadow-[0_0_16px_rgba(242,193,78,0.16)]"
+                          : owned
+                            ? "border-[#7ee0a8]/30 bg-black/35 hover:border-[#7ee0a8]/60"
+                            : "border-white/10 bg-black/35 hover:border-[#f2c14e]/50"
+                      }`}
+                    >
+                      <div className="relative aspect-square w-full overflow-hidden">
+                        <Image
+                          src={it.art}
+                          alt=""
+                          fill
+                          unoptimized
+                          sizes="120px"
+                          className="object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <span
+                          className={`absolute left-1 top-1 rounded-full border border-white/15 bg-black/70 px-1.5 py-px font-condensed text-[9px] leading-none tracking-wider rarity-t${it.rarity}`}
+                        >
+                          {itemRarityLabel(it.rarity, lang)}
+                        </span>
+                        {isWorn && (
+                          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#f2c14e] text-[#1a0e03]">
+                            <CheckIcon className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                        {owned && !isWorn && (
+                          <span className="absolute right-1 top-1 rounded-full bg-[#2f8a62]/90 px-1.5 py-px text-[7.5px] font-extrabold uppercase tracking-[0.08em] text-[#eafff2]">
+                            {t("shop.owned")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="px-1.5 pb-1.5 pt-1">
+                        <p className="truncate text-[10.5px] font-extrabold leading-tight text-[#fff3d6]">
+                          {loc(it.nameL, lang)}
+                        </p>
+                        <p className="truncate text-[8px] font-semibold uppercase tracking-[0.1em] text-[#f4ead2]/45">
+                          {itemSlotName(it.slot, lang)}
+                          {owned ? ` · Lv ${getItemLevel(profile, id)}` : ` · ${it.cost} ${t("common.gold")}`}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Inline item detail (no modal) */}
+            <div className="pane flex min-h-0 flex-col">
+              {item ? (
+                <>
+                  <div className="thin-scroll pane-scroll flex-1 p-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <div
+                        className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 sm:h-24 sm:w-24 ${
+                          item.rarity >= 5
+                            ? "border-[#ffd166]"
+                            : item.rarity === 4
+                              ? "border-[#c99bff]"
+                              : item.rarity === 3
+                                ? "border-[#72bcff]"
+                                : item.rarity === 2
+                                  ? "border-[#86e6a8]"
+                                  : "border-[#c3ced2]"
+                        }`}
+                      >
+                        <Image
+                          src={item.art}
+                          alt={loc(item.nameL, lang)}
+                          fill
+                          unoptimized
+                          sizes="120px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/80">
+                          {itemSlotName(item.slot, lang)} ·{" "}
+                          <span className={`rarity-t${item.rarity}`}>
+                            {itemRarityLabel(item.rarity, lang)}
+                          </span>
+                        </p>
+                        <h2 className="mt-0.5 font-display text-lg font-black leading-tight text-[#fff3c4] sm:text-xl">
+                          {loc(item.nameL, lang)}
+                        </h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          {itemOwned ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/35 px-2 py-0.5">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <span
+                                  key={i}
+                                  className={`h-1.5 w-1.5 rounded-full ${i < itemLevel ? "bg-[#f2c14e]" : "bg-white/12"}`}
+                                />
+                              ))}
+                              <span className="ml-0.5 font-condensed tracking-wider text-[#ffe6a3]">
+                                {t("shop.levelShort", { n: itemLevel })}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#f2c14e]/25 bg-black/35 px-2 py-0.5 font-condensed tracking-wider text-[#ffe6a3]">
+                              <CoinIcon className="h-3 w-3" />
+                              {item.cost}
+                            </span>
+                          )}
+                          {itemIsWorn && (
+                            <span className="rounded-full bg-[#f2c14e] px-2 py-0.5 text-[8.5px] font-extrabold uppercase tracking-[0.1em] text-[#1a0e03]">
+                              {t("shop.equipped")}
+                            </span>
+                          )}
+                          {itemSet && (
+                            <span className="rounded-full border border-[#c79bff]/30 bg-[#c79bff]/10 px-2 py-0.5 text-[9px] font-semibold text-[#e2ccff]">
+                              ✦ {loc(itemSet.nameL, lang)} ·{" "}
+                              {itemSet.pieceIds.filter((p) => worn.has(p)).length}/{itemSet.pieceIds.length}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="mt-2.5 text-[12.5px] font-semibold leading-snug text-[#ffe6a3]">
+                      {itemOwned ? describeItem(item, itemLevel, lang) : loc(item.descL, lang)}
                     </p>
                     {(item.passiveL || item.activeL) && (
-                      <p className="mt-1 text-[11px] leading-snug text-[#c9fff5]/75">
+                      <p className="mt-1.5 rounded-lg border border-[#8bead8]/20 bg-[#8bead8]/[0.06] px-2 py-1.5 text-[11px] leading-snug text-[#c9fff5]/85">
                         {loc(item.passiveL ?? item.activeL, lang)}
                       </p>
                     )}
-                    {set && (
-                      <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-[#c79bff]">
-                        ✦ {loc(set.nameL, lang)}
-                        <span className="text-[#f4ead2]/45">
-                          ({set.pieceIds.filter((p) => worn.has(p)).length}/{set.pieceIds.length})
-                        </span>
-                      </p>
-                    )}
-                    <p className="mt-1.5 text-[11px] italic leading-relaxed text-[#f4ead2]/50">
+                    <p className="mt-2 text-[11px] italic leading-relaxed text-[#f4ead2]/55">
                       “{loc(item.loreL, lang)}”
                     </p>
-                    <div className="mt-auto pt-3">
-                      {owned ? (
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex gap-1.5">
-                            {isWorn ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  unequipItem(item.slot);
-                                  flash(id, "ok");
-                                }}
-                                className="flex-1 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 font-condensed text-sm uppercase tracking-[0.12em] text-[#f4ead2]/80 transition hover:border-[#ffb3a8]/60"
-                              >
-                                {t("shop.unequip")}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  equipItem(id);
-                                  flash(id, "ok");
-                                }}
-                                className="flex-1 rounded-full border border-[#f2c14e]/50 bg-[#f2c14e]/15 px-3 py-1.5 font-condensed text-sm uppercase tracking-[0.12em] text-[#ffe6a3] transition hover:bg-[#f2c14e] hover:text-[#1a0e03]"
-                              >
-                                {t("shop.equip")}
-                              </button>
-                            )}
-                          </div>
-                          {upCost > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const ok = upgradeItem(id);
-                                flash(id, ok ? "ok" : "bad");
-                              }}
-                              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 font-condensed text-sm uppercase tracking-[0.08em] transition ${
-                                profile.gold >= upCost
-                                  ? "border-[#ffe6a3]/55 bg-gradient-to-b from-[#f7cf68] via-[#e0a133] to-[#a65c12] text-[#1a0e03] hover:brightness-105"
-                                  : "border-white/10 bg-white/[0.04] text-[#f4ead2]/45"
-                              }`}
-                            >
-                              <CoinIcon className="h-3.5 w-3.5" />
-                              {t("shop.upgrade", { cost: upCost })}
-                            </button>
-                          ) : (
-                            <span className="rounded-full border border-[#7ee0a8]/30 bg-[#7ee0a8]/10 px-3 py-1.5 text-center font-condensed text-sm uppercase tracking-[0.12em] text-[#a9f2c8]">
-                              {t("shop.maxLevel")} · Lv 5
-                            </span>
-                          )}
-                          {flashState === "bad" && (
-                            <p className="text-center text-[11px] font-semibold text-[#ff9a8a]">
-                              {t("shop.notEnough")}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <>
+                    {itemSet && (
+                      <div className="mt-2 rounded-lg border border-[#c79bff]/25 bg-[#c79bff]/[0.07] p-2">
+                        <p className="text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#e2ccff]">
+                          {t("shop.setBonus")} · {loc(itemSet.nameL, lang)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/80">
+                          {loc(itemSet.bonusL, lang)}
+                        </p>
+                      </div>
+                    )}
+                    {activeSets.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {activeSets.map(({ set }) => (
+                          <span
+                            key={set.id}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#7ee0a8]/30 bg-[#7ee0a8]/10 px-2 py-0.5 text-[9px] font-bold text-[#a9f2c8]"
+                            title={loc(set.bonusL, lang)}
+                          >
+                            <CheckIcon className="h-2.5 w-2.5" />
+                            {loc(set.nameL, lang)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-[#f2c14e]/15 bg-black/40 p-2">
+                    {itemOwned ? (
+                      <>
+                        {itemIsWorn ? (
                           <button
                             type="button"
                             onClick={() => {
-                              setFailedId(null);
-                              const ok = onBuy(id);
-                              if (!ok) setFailedId(id);
-                              else setVisibleCount((c) => c);
+                              unequipItem(item.slot);
+                              flashItem(selItem, "ok");
                             }}
-                            className={`inline-flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2 font-condensed text-base uppercase tracking-[0.1em] transition ${
-                              affordable
-                                ? "border-[#ffe6a3]/60 bg-gradient-to-b from-[#f7cf68] via-[#e0a133] to-[#a65c12] text-[#1a0e03] shadow-[0_8px_26px_rgba(242,193,78,0.25)] hover:brightness-105 active:scale-[0.98]"
-                                : "border-white/10 bg-white/[0.04] text-[#f4ead2]/45 hover:border-white/25"
-                            }`}
+                            className="btn-xs-ghost"
                           >
-                            <CoinIcon className="h-4 w-4" />
-                            {t("shop.buy", { cost: item.cost })}
+                            {t("shop.unequip")}
                           </button>
-                          {failed && (
-                            <p className="mt-1.5 text-center text-xs font-semibold text-[#ff9a8a]">
-                              {t("shop.notEnough")}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {shown.length < filteredItems.length && (
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((c) => c + 12)}
-                className="btn-ghost-sm"
-              >
-                {t("alamat.next")} · {displayCount(filteredItems.length - shown.length)}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-
-      {tab === "heroes" && (
-        <div>
-          <p className="mb-4 max-w-2xl text-sm text-[#f4ead2]/70">
-            {t("shop.heroesIntro")}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {CHARACTER_ORDER.map((id) => {
-              const c = CHARACTERS[id];
-              const unlocked = isCharacterUnlocked(id, profile);
-              const affordable = profile.gold >= c.price;
-              const failed = failedRecruit === id;
-              return (
-                <div
-                  key={id}
-                  className={`flex flex-col overflow-hidden rounded-2xl border bg-gradient-to-b from-[#10231d] to-[#07120f] ${
-                    unlocked ? "border-[#7ee0a8]/35" : "border-[#f2c14e]/20"
-                  }`}
-                >
-                  <div className="relative h-40 w-full overflow-hidden">
-                    <Image
-                      src={c.art}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="(max-width:640px) 100vw, 340px"
-                      className="object-cover object-top transition duration-500 hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-                    {unlocked && (
-                      <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-[#2f8a62] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#eafff2]">
-                        <CheckIcon className="h-3 w-3" />
-                        {t("shop.owned")}
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              equipItem(selItem);
+                              flashItem(selItem, "ok");
+                            }}
+                            className="btn-xs-gold"
+                          >
+                            {t("shop.equip")}
+                          </button>
+                        )}
+                        {itemUpCost > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const ok = upgradeItem(selItem);
+                              flashItem(selItem, ok ? "ok" : "bad");
+                            }}
+                            className={`flex-1 ${profile.gold >= itemUpCost ? "btn-xs-gold" : "btn-xs-ghost opacity-60"}`}
+                          >
+                            <CoinIcon className="h-3.5 w-3.5" />
+                            {t("shop.upgrade", { cost: itemUpCost })}
+                          </button>
+                        ) : (
+                          <span className="flex-1 rounded-full border border-[#7ee0a8]/30 bg-[#7ee0a8]/10 px-3 py-1.5 text-center font-condensed text-sm uppercase tracking-[0.1em] text-[#a9f2c8]">
+                            {t("shop.maxLevel")} · Lv 5
+                          </span>
+                        )}
+                        {itemFlashState === "bad" && (
+                          <span className="text-[10px] font-semibold text-[#ff9a8a]">
+                            {t("shop.notEnough")}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ok = onBuy(selItem);
+                          flashItem(selItem, ok ? "ok" : "bad");
+                        }}
+                        className={`flex-1 ${profile.gold >= item.cost ? "btn-xs-gold" : "btn-xs-ghost opacity-70"}`}
+                      >
+                        <CoinIcon className="h-3.5 w-3.5" />
+                        {t("shop.buy", { cost: item.cost })}
+                      </button>
+                    )}
+                    {itemFlashState === "bad" && itemOwned && (
+                      <span className="text-[10px] font-semibold text-[#ff9a8a]">
+                        {t("shop.notEnough")}
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <p className="font-condensed text-[10px] uppercase tracking-[0.2em] text-[#f2c14e]/80">
-                      {loc(c.titleL, lang)} · {c.archetype}
-                    </p>
-                    <h3 className="font-display text-xl font-extrabold text-[#fff3d6]">
-                      {loc(c.nameL, lang)}
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#f4ead2]/65">
-                      {loc(c.descL, lang)}
-                    </p>
-                    <div className="mt-3 space-y-1.5 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/80">
-                          {loc(c.passiveNameL, lang)}
-                        </p>
-                        <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/75">
-                          {loc(c.perkL, lang)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        <span className="rounded-full border border-[#8bead8]/25 bg-[#8bead8]/10 px-2 py-0.5 text-[10px] text-[#c9fff5]">
-                          E · {loc(c.active.nameL, lang)}
-                        </span>
-                        <span className="rounded-full border border-[#ffd166]/25 bg-[#ffd166]/10 px-2 py-0.5 text-[10px] text-[#ffe6a3]">
-                          Q · {loc(c.ultimate.nameL, lang)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="mt-auto pt-4">
-                      {unlocked ? (
-                        <div className="flex items-center justify-center gap-2 rounded-full border border-[#7ee0a8]/30 bg-[#7ee0a8]/10 px-4 py-2.5 font-condensed text-base uppercase tracking-[0.14em] text-[#a9f2c8]">
-                          <CheckIcon className="h-4 w-4" />
-                          {t("shop.owned")}
-                        </div>
-                      ) : c.price <= 0 ? (
-                        <div className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2.5 text-center font-condensed text-sm uppercase tracking-[0.14em] text-[#f4ead2]/60">
-                          {t("shop.freeStarter")}
-                        </div>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFailedRecruit(null);
-                              const ok = onRecruit(id);
-                              if (!ok) setFailedRecruit(id);
-                            }}
-                            className={`inline-flex w-full items-center justify-center gap-2 rounded-full border px-4 py-2.5 font-condensed text-lg uppercase tracking-[0.06em] transition ${
-                              affordable
-                                ? "border-[#ffe6a3]/60 bg-gradient-to-b from-[#f7cf68] via-[#e0a133] to-[#a65c12] text-[#1a0e03] shadow-[0_8px_26px_rgba(242,193,78,0.25)] hover:brightness-105 active:scale-[0.98]"
-                                : "border-white/10 bg-white/[0.04] text-[#f4ead2]/45 hover:border-white/25"
-                            }`}
-                          >
-                            <CoinIcon className="h-4 w-4" />
-                            {t("shop.recruit", { cost: c.price })}
-                          </button>
-                          <p className="mt-1.5 text-center text-[10px] leading-snug text-[#f4ead2]/45">
-                            {loc(c.unlockL, lang)}
-                          </p>
-                          {failed && (
-                            <p className="mt-1 text-center text-xs font-semibold text-[#ff9a8a]">
-                              {t("shop.notEnough")}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                </>
+              ) : (
+                <p className="p-4 text-center text-xs text-[#f4ead2]/55">
+                  {t("shop.selectItem")}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
 
+      {/* ============================ HEROES TAB ============================ */}
+      {tab === "heroes" && (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-2.5">
+          <div className="pane flex min-h-0 flex-col">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-2 py-1.5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/80">
+                {t("shop.tabHeroes")}
+              </p>
+              <span className="text-[10px] text-[#f4ead2]/50">
+                {CHARACTER_ORDER.filter((id) => isCharacterUnlocked(id, profile)).length}/{CHARACTER_ORDER.length}
+              </span>
+            </div>
+            <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-3 content-start gap-1.5 p-1.5 sm:grid-cols-4 xl:grid-cols-5">
+              {CHARACTER_ORDER.map((id) => {
+                const c = CHARACTERS[id];
+                const unlocked = isCharacterUnlocked(id, profile);
+                const active = id === selHero;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setSelHero(id);
+                      setFailedRecruit(null);
+                    }}
+                    className={`group relative flex min-w-0 flex-col overflow-hidden rounded-xl border text-left transition ${
+                      active
+                        ? "border-[#f2c14e] bg-[#f2c14e]/[0.1] shadow-[0_0_16px_rgba(242,193,78,0.16)]"
+                        : unlocked
+                          ? "border-[#7ee0a8]/25 bg-black/35 hover:border-[#7ee0a8]/55"
+                          : "border-white/10 bg-black/35 hover:border-[#f2c14e]/45"
+                    }`}
+                  >
+                    <div className="relative aspect-[4/4.2] w-full overflow-hidden">
+                      <Image
+                        src={c.art}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="120px"
+                        className={`object-cover object-top transition duration-300 group-hover:scale-105 ${
+                          unlocked ? "" : "opacity-80 saturate-[0.75]"
+                        }`}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
+                      {unlocked ? (
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#2f8a62] text-[#eafff2]">
+                          <CheckIcon className="h-2.5 w-2.5" />
+                        </span>
+                      ) : (
+                        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[#f4ead2]/80">
+                          <LockIcon className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="px-1.5 pb-1.5 pt-1">
+                      <p className="truncate text-[10.5px] font-extrabold leading-tight text-[#fff3d6]">
+                        {loc(c.nameL, lang)}
+                      </p>
+                      <p className="truncate text-[8px] font-semibold uppercase tracking-[0.1em] text-[#f2c14e]/65">
+                        {c.archetype}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selected hero detail + recruit (inline) */}
+          <div className="pane flex min-h-0 flex-col">
+            <div className="thin-scroll pane-scroll flex-1 p-2.5">
+              <div className="flex items-start gap-2.5">
+                <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-[#f2c14e]/45 sm:h-28 sm:w-24">
+                  <Image
+                    src={hero.art}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="120px"
+                    className="object-cover object-top"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/80">
+                    {loc(hero.titleL, lang)} · {hero.archetype}
+                  </p>
+                  <h2 className="mt-0.5 font-display text-lg font-black leading-tight text-[#fff3c4] sm:text-xl">
+                    {loc(hero.nameL, lang)}
+                  </h2>
+                  <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#f4ead2]/50">
+                    {loc(REGIONS[hero.regionId]?.nameL, lang)} · {hero.culturalGroup}
+                  </p>
+                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#f4ead2]/75">
+                    {loc(hero.descL, lang)}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                  <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/75">
+                    {loc(hero.passiveNameL, lang)}
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] leading-snug text-[#f4ead2]/80">
+                    {loc(hero.perkL, lang)}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                  <div className="flex flex-wrap gap-1">
+                    <span className="rounded-full border border-[#8bead8]/25 bg-[#8bead8]/10 px-2 py-0.5 text-[9.5px] text-[#c9fff5]">
+                      E · {loc(hero.active.nameL, lang)}
+                    </span>
+                    <span className="rounded-full border border-[#ffd166]/25 bg-[#ffd166]/10 px-2 py-0.5 text-[9.5px] text-[#ffe6a3]">
+                      Q · {loc(hero.ultimate.nameL, lang)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-snug text-[#f4ead2]/65">
+                    {loc(hero.active.descL, lang)}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 border-t border-[#f2c14e]/15 bg-black/40 p-2">
+              {heroUnlocked ? (
+                <div className="flex flex-1 items-center justify-center gap-2 rounded-full border border-[#7ee0a8]/30 bg-[#7ee0a8]/10 px-3 py-1.5 font-condensed text-base uppercase tracking-[0.12em] text-[#a9f2c8]">
+                  <CheckIcon className="h-4 w-4" />
+                  {t("shop.owned")}
+                </div>
+              ) : hero.price <= 0 ? (
+                <div className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-center font-condensed text-sm uppercase tracking-[0.12em] text-[#f4ead2]/60">
+                  {t("shop.freeStarter")}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFailedRecruit(null);
+                    const ok = onRecruit(hero.id);
+                    if (!ok) setFailedRecruit(hero.id);
+                  }}
+                  className={`flex-1 ${profile.gold >= hero.price ? "btn-xs-gold" : "btn-xs-ghost opacity-70"}`}
+                >
+                  <CoinIcon className="h-3.5 w-3.5" />
+                  {t("shop.recruit", { cost: hero.price })}
+                </button>
+              )}
+              {failedRecruit === hero.id && (
+                <span className="text-[10px] font-semibold text-[#ff9a8a]">
+                  {t("shop.notEnough")}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================ PANDAY TAB ============================ */}
       {tab === "forge" && (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-3xl border border-white/10 bg-black/40 p-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] gap-2.5">
+          {/* Forge */}
+          <div className="pane flex min-h-0 flex-col">
+            <div className="thin-scroll pane-scroll flex-1 p-3">
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#f2c14e]/80">
                 {t("shop.eyebrow")}
               </p>
-              <h2 className="mt-1 font-display text-2xl font-black text-[#fff3c4]">
+              <h2 className="mt-0.5 font-display text-xl font-black text-[#fff3c4]">
                 {t("shop.forgeTitle")}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#f4ead2]/70">
+              <p className="mt-1 text-[11px] leading-snug text-[#f4ead2]/65">
                 {t("shop.forgeSub")}
               </p>
-              <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#f2c14e]/75">
+              <div className="mt-2 rounded-xl border border-white/10 bg-black/25 p-2">
+                <p className="text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/70">
                   {t("shop.forgeRates")}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-1 flex flex-wrap gap-1">
                   {RARITY_KEYS.map((r) => (
                     <span
                       key={r}
-                      className={`rounded-full border border-white/10 bg-black/30 px-2.5 py-1 font-condensed text-sm tracking-wider ${rarityTextClass(r)}`}
+                      className={`rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-condensed text-[12px] tracking-wider ${rarityTextClass(r)}`}
                     >
                       {rarityLabel(r, lang)}{" "}
-                      <span className="text-[#f4ead2]/55">{RARITY_WEIGHTS[r]}%</span>
+                      <span className="text-[#f4ead2]/50">{RARITY_WEIGHTS[r]}%</span>
                     </span>
                   ))}
                 </div>
+              </div>
+
+              <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-white/10 bg-black/25 p-2">
+                {forgeResult ? (
+                  <>
+                    <Image
+                      src={GEARS[forgeResult.defId].art}
+                      alt=""
+                      width={84}
+                      height={84}
+                      unoptimized
+                      className={`h-20 w-20 shrink-0 rounded-xl object-cover gear-frame ${gearFrameClass(forgeResult.rarity)}`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/80">
+                        {t("shop.forgeResult")} · {gearSlotName(GEARS[forgeResult.defId].slot, lang)}
+                      </p>
+                      <p className="truncate font-display text-base font-extrabold text-[#fff3d6]">
+                        {loc(GEARS[forgeResult.defId].nameL, lang)}
+                      </p>
+                      <p
+                        className={`font-condensed text-lg leading-none tracking-[0.12em] ${rarityTextClass(forgeResult.rarity)}`}
+                      >
+                        {rarityLabel(forgeResult.rarity, lang)}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] leading-snug text-[#f4ead2]/75">
+                        {describeGear(forgeResult, lang)}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Image
+                      src="/art/gear-korona.svg"
+                      alt=""
+                      width={84}
+                      height={84}
+                      unoptimized
+                      className="anim-float h-20 w-20 shrink-0 rounded-xl object-cover opacity-85"
+                    />
+                    <p className="text-[11px] leading-snug text-[#f4ead2]/55">
+                      {t("shop.forgeSub")}
+                    </p>
+                  </>
+                )}
               </div>
               <button
                 type="button"
@@ -2026,106 +2209,33 @@ export function ShopScreen(
                     setForgeFailed(true);
                   }
                 }}
-                className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 font-condensed text-xl uppercase tracking-[0.1em] transition ${
-                  profile.gold >= GEAR_FORGE_COST
-                    ? "border-[#ffe6a3]/60 bg-gradient-to-b from-[#f7cf68] via-[#e0a133] to-[#a65c12] text-[#1a0e03] shadow-[0_10px_34px_rgba(242,193,78,0.28)] hover:brightness-105 active:scale-[0.98]"
-                    : "border-white/10 bg-white/[0.04] text-[#f4ead2]/45 hover:border-white/25"
-                }`}
+                className={`mt-2.5 w-full !py-2 !text-base ${profile.gold >= GEAR_FORGE_COST ? "btn-xs-gold" : "btn-xs-ghost opacity-70"}`}
               >
-                <FlameIcon className="h-5 w-5" />
+                <FlameIcon className="h-4 w-4" />
                 {t("shop.forgeBtn", { cost: GEAR_FORGE_COST })}
               </button>
               {forgeFailed && (
-                <p className="mt-2 text-center text-xs font-semibold text-[#ff9a8a]">
+                <p className="mt-1 text-center text-[11px] font-semibold text-[#ff9a8a]">
                   {t("shop.forgeFail")}
                 </p>
               )}
             </div>
-
-            <div className="flex items-center justify-center rounded-3xl border border-white/10 bg-black/30 p-4">
-              {forgeResult ? (
-                <div
-                  key={forgeResult.id}
-                  className={`anim-forge-reveal gear-frame w-full max-w-sm rounded-2xl p-5 text-center ${gearFrameClass(forgeResult.rarity)}`}
-                >
-                  <p className="font-condensed text-base uppercase tracking-[0.34em] text-[#f2c14e]/85">
-                    {t("shop.forgeResult")}
-                  </p>
-                  <div className="anim-float mx-auto mt-3 w-44">
-                    <Image
-                      src={GEARS[forgeResult.defId].art}
-                      alt=""
-                      width={176}
-                      height={176}
-                      unoptimized
-                      className="h-44 w-44 rounded-2xl object-cover"
-                    />
-                  </div>
-                  <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#f4ead2]/50">
-                    {gearSlotName(GEARS[forgeResult.defId].slot, lang)}
-                  </p>
-                  <h3 className="font-display text-xl font-extrabold text-[#fff3d6]">
-                    {loc(GEARS[forgeResult.defId].nameL, lang)}
-                  </h3>
-                  <p
-                    className={`mt-1 font-condensed text-2xl leading-none tracking-[0.14em] ${rarityTextClass(forgeResult.rarity)}`}
-                  >
-                    {rarityLabel(forgeResult.rarity, lang)}
-                  </p>
-                  <p className="mt-2 text-sm text-[#f4ead2]/80">
-                    {describeGear(forgeResult, lang)}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const res = onForge();
-                      if (res.ok && res.gear) {
-                        setForgeResult(res.gear);
-                        setForgeFailed(false);
-                      } else {
-                        setForgeFailed(true);
-                      }
-                    }}
-                    className="btn-ghost-sm mt-4 w-full"
-                  >
-                    <FlameIcon className="h-4 w-4" />
-                    {t("shop.forgeAgain")}
-                  </button>
-                </div>
-              ) : (
-                <div className="max-w-xs text-center">
-                  <Image
-                    src="/art/gear-korona.svg"
-                    alt=""
-                    width={144}
-                    height={144}
-                    unoptimized
-                    className="anim-float mx-auto h-36 w-36 rounded-2xl object-cover opacity-80"
-                  />
-                  <p className="mt-3 text-sm leading-relaxed text-[#f4ead2]/60">
-                    {t("shop.forgeSub")}
-                  </p>
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* Weapon Mastery */}
-          <div className="rounded-3xl border border-white/10 bg-black/40 p-5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#f2c14e]/80">
-                  {t("shop.tabForge")}
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-black text-[#fff3c4]">
-                  {t("shop.masteryTitle")}
-                </h2>
-                <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#f4ead2]/65">
-                  {t("shop.masterySub")}
-                </p>
-              </div>
+          {/* Weapon mastery */}
+          <div className="pane flex min-h-0 flex-col">
+            <div className="shrink-0 border-b border-white/10 px-3 py-2">
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#f2c14e]/80">
+                {t("shop.tabForge")}
+              </p>
+              <h2 className="mt-0.5 font-display text-lg font-black text-[#fff3c4]">
+                {t("shop.masteryTitle")}
+              </h2>
+              <p className="mt-0.5 text-[10.5px] leading-snug text-[#f4ead2]/60">
+                {t("shop.masterySub")}
+              </p>
             </div>
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-1 content-start gap-1.5 p-1.5 sm:grid-cols-2">
               {WEAPON_ORDER.map((wid) => {
                 const def = WEAPONS[wid];
                 const lv = getWeaponMastery(profile, wid);
@@ -2135,51 +2245,49 @@ export function ShopScreen(
                 return (
                   <div
                     key={wid}
-                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-2.5"
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-1.5"
                   >
                     <Image
                       src={def.art}
                       alt=""
-                      width={56}
-                      height={56}
+                      width={44}
+                      height={44}
                       unoptimized
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                      className="h-11 w-11 shrink-0 rounded-lg object-cover"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-extrabold text-[#fff3d6]">
+                      <p className="truncate text-[11px] font-extrabold text-[#fff3d6]">
                         {loc(def.nameL, lang)}
                       </p>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <div className="flex gap-0.5">
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <div className="flex gap-px">
                           {Array.from({ length: WEAPON_MAX_LEVEL }).map((_, i) => (
                             <span
                               key={i}
-                              className={`h-1.5 w-1.5 rounded-full ${i < lv ? "bg-[#f2c14e]" : "bg-white/12"}`}
+                              className={`h-1.5 w-1 rounded-sm ${i < lv ? "bg-[#f2c14e]" : "bg-white/12"}`}
                             />
                           ))}
                         </div>
-                        <span className="font-condensed text-[11px] tracking-wider text-[#ffe6a3]">
+                        <span className="font-condensed text-[10px] tracking-wider text-[#ffe6a3]">
                           {t("shop.masteryBonus", { pct })}
                         </span>
                       </div>
                       {maxed ? (
-                        <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#a9f2c8]">
+                        <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#a9f2c8]">
                           {t("shop.masteryMax")} · Lv {lv}
                         </p>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            upgradeWeapon(wid);
-                          }}
+                          onClick={() => upgradeWeapon(wid)}
                           disabled={profile.gold < cost}
-                          className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.08em] transition ${
+                          className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-condensed text-[11px] uppercase leading-none tracking-[0.06em] transition ${
                             profile.gold >= cost
                               ? "border-[#ffe6a3]/50 bg-[#f2c14e]/15 text-[#ffe6a3] hover:bg-[#f2c14e] hover:text-[#1a0e03]"
-                              : "cursor-not-allowed border-white/10 text-[#f4ead2]/40"
+                              : "cursor-not-allowed border-white/10 text-[#f4ead2]/35"
                           }`}
                         >
-                          <CoinIcon className="h-3 w-3" />
+                          <CoinIcon className="h-2.5 w-2.5" />
                           {t("shop.masteryUpgrade", { cost })}
                         </button>
                       )}
@@ -2195,10 +2303,6 @@ export function ShopScreen(
   );
 }
 
-function displayCount(n: number): string {
-  return `+${n}`;
-}
-
 /* ------------------------------------------------------------------ */
 /*  CHARACTER HALL                                                     */
 /* ------------------------------------------------------------------ */
@@ -2207,15 +2311,20 @@ export function CharacterScreen(
   props: MenuChromeProps & {
     onBack: () => void;
     onSound: (kind: "equip" | "upgrade" | "sell" | "deny") => void;
+    activeChar: CharacterId;
+    onSelectChar: (id: CharacterId) => void;
   },
 ) {
-  const { t, lang, profile, onBack, onSound, ...chrome } = props;
-  const [selectedId, setSelectedId] = useState<CharacterId>("babaylan");
+  const { t, lang, profile, onBack, onSound, activeChar, onSelectChar, ...chrome } = props;
+  const [selectedId, setSelectedId] = useState<CharacterId>(
+    CHARACTERS[activeChar] ? activeChar : "babaylan",
+  );
   const [pickSlot, setPickSlot] = useState<GearSlot | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const sel = CHARACTERS[selectedId];
+  const sel = CHARACTERS[selectedId] ?? CHARACTERS["babaylan"];
   const unlocked = isCharacterUnlocked(selectedId, profile);
+  const isActive = activeChar === selectedId;
   const level = getHeroLevel(profile, selectedId);
   const maxed = level >= MAX_HERO_LEVEL;
   const cost = heroUpgradeCost(level);
@@ -2264,15 +2373,15 @@ export function CharacterScreen(
       })
     : [];
 
-  const statCells: [string, string, string][] = [
-    [t("char.statHp"), `${statHp}`, "♥"],
-    [t("char.statDamage"), pct(dmgMul), "⚔"],
-    [t("char.statSpeed"), pct(spdMul), "➤"],
-    [t("char.statCooldown"), pct(cdMul), "⏱"],
-    [t("char.statResist"), pct(resMul), "🛡"],
-    [t("char.statPickup"), pct(pickMul), "✦"],
-    [t("char.statXp"), pct(xpMul), "★"],
-    [t("char.statRegen"), `${regen}/s`, "❋"],
+  const statCells: [string, string][] = [
+    [t("char.statHp"), `${statHp}`],
+    [t("char.statDamage"), pct(dmgMul)],
+    [t("char.statSpeed"), pct(spdMul)],
+    [t("char.statCooldown"), pct(cdMul)],
+    [t("char.statResist"), pct(resMul)],
+    [t("char.statPickup"), pct(pickMul)],
+    [t("char.statXp"), pct(xpMul)],
+    [t("char.statRegen"), `${regen}/s`],
   ];
 
   return (
@@ -2286,566 +2395,463 @@ export function CharacterScreen(
         showGold
       />
 
-      <header className="mb-5">
-        <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-[#f2c14e]/85">
-          {t("char.eyebrow")}
-        </p>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-display text-3xl font-black text-[#fff3c4] sm:text-4xl">
-            {t("char.title")}
-          </h1>
-          <span className="rounded-full border border-[#f2c14e]/25 bg-black/40 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#ffe6a3]">
-            {t("char.count", {
-              unlocked: CHARACTER_ORDER.filter((id) => isCharacterUnlocked(id, profile)).length,
-              total: CHARACTER_ORDER.length,
-            })}
-          </span>
-        </div>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#f4ead2]/65">
-          {t("char.sub")}
-        </p>
-      </header>
+      <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <h1 className="menu-title text-xl sm:text-2xl">{t("char.title")}</h1>
+        <span className="rounded-full border border-[#f2c14e]/25 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ffe6a3]">
+          {t("char.count", {
+            unlocked: CHARACTER_ORDER.filter((id) => isCharacterUnlocked(id, profile)).length,
+            total: CHARACTER_ORDER.length,
+          })}
+        </span>
+        <span className="ml-auto hidden items-center gap-1.5 text-[10px] text-[#f4ead2]/55 sm:flex">
+          <SwordsIcon className="h-3.5 w-3.5 text-[#f2c14e]/70" />
+          {t("hero.activeNamed", {
+            name: loc((CHARACTERS[activeChar] ?? CHARACTERS["babaylan"]).nameL, lang),
+          })}
+        </span>
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
-        {/* Left column: hero list + card */}
-        <aside className="flex min-w-0 flex-col gap-3">
-          <div className="rounded-3xl border border-white/10 bg-black/40 p-3 backdrop-blur-sm">
-            <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.26em] text-[#f2c14e]/80">
-              {t("char.choose")}
-            </p>
-            <div className="thin-scroll flex gap-1.5 overflow-x-auto pb-1 lg:max-h-[520px] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0 lg:pr-1">
-              {CHARACTER_ORDER.map((id) => {
-                const c = CHARACTERS[id];
-                const open = isCharacterUnlocked(id, profile);
-                const lv = getHeroLevel(profile, id);
-                const active = id === selectedId;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(id);
-                      setPickSlot(null);
-                      setFlash(null);
-                    }}
-                    className={`flex min-w-[166px] shrink-0 items-center gap-2.5 rounded-2xl border p-2 text-left transition lg:min-w-0 lg:w-full ${
-                      active
-                        ? "border-[#f2c14e] bg-[#f2c14e]/10"
-                        : "border-white/5 bg-black/20 hover:border-[#f2c14e]/40"
-                    }`}
-                  >
-                    <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                      <Image
-                        src={c.art}
-                        alt=""
-                        fill
-                        unoptimized
-                        sizes="44px"
-                        className={`object-cover object-top ${
-                          open ? "" : "opacity-50 grayscale"
-                        }`}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-sm font-extrabold text-[#fff3d6]">
-                        {loc(c.nameL, lang)}
-                      </p>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#f2c14e]/75">
-                        {open ? t("char.lvlShort", { n: lv }) : t("story.heroLocked")}
-                      </p>
-                    </div>
-                    {!open && (
-                      <LockIcon className="h-4 w-4 shrink-0 text-[#f4ead2]/50" />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(160px,0.62fr)_minmax(0,1.6fr)] gap-2.5">
+        {/* Roster */}
+        <div className="pane flex min-h-0 flex-col">
+          <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-2 content-start gap-1.5 p-1.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
+            {CHARACTER_ORDER.map((id) => {
+              const c = CHARACTERS[id];
+              const open = isCharacterUnlocked(id, profile);
+              const lv = getHeroLevel(profile, id);
+              const active = id === selectedId;
+              const isCurrent = activeChar === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(id);
+                    setPickSlot(null);
+                    setFlash(null);
+                    if (open && id !== activeChar) onSelectChar(id);
+                  }}
+                  className={`group relative flex min-w-0 flex-col overflow-hidden rounded-xl border text-left transition ${
+                    active
+                      ? "border-[#f2c14e] bg-[#f2c14e]/[0.1] shadow-[0_0_16px_rgba(242,193,78,0.16)]"
+                      : "border-white/8 bg-black/30 hover:border-[#f2c14e]/45"
+                  }`}
+                >
+                  <div className="relative aspect-[4/3.7] w-full overflow-hidden">
+                    <Image
+                      src={c.art}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="120px"
+                      className={`object-cover object-top transition duration-300 ${
+                        open ? "group-hover:scale-105" : "opacity-70 grayscale"
+                      }`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
+                    {isCurrent && (
+                      <span className="absolute left-1 top-1 rounded-full bg-[#f2c14e] px-1.5 py-px text-[7px] font-extrabold uppercase tracking-[0.08em] text-[#1a0e03]">
+                        {t("char.isActive")}
+                      </span>
                     )}
-                  </button>
-                );
-              })}
-            </div>
+                    {!open && (
+                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[#f4ead2]/80">
+                        <LockIcon className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                  </div>
+                  <div className="px-1.5 pb-1 pt-0.5">
+                    <p className="truncate text-[10.5px] font-extrabold leading-tight text-[#fff3d6]">
+                      {loc(c.nameL, lang)}
+                    </p>
+                    <p className="truncate text-[8px] font-semibold uppercase tracking-[0.1em] text-[#f2c14e]/65">
+                      {open ? t("char.lvlShort", { n: lv }) : t("story.heroLocked")}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="overflow-hidden rounded-3xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#07120f]">
-            <div className="relative h-52 w-full overflow-hidden">
-              <Image
-                src={sel.art}
-                alt=""
-                fill
-                unoptimized
-                sizes="320px"
-                className={`object-cover object-top ${
-                  unlocked ? "anim-float" : "opacity-60 grayscale"
-                }`}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-              {!unlocked && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#f4ead2]/85">
-                    {t("story.heroLocked")}
-                  </span>
-                </div>
-              )}
-            </div>
-            <div className="p-4">
-              <p className="font-condensed text-[11px] uppercase tracking-[0.2em] text-[#f2c14e]/85">
-                {loc(sel.titleL, lang)}
-              </p>
-              <div className="flex items-end justify-between gap-2">
-                <h2 className="font-display text-2xl font-black text-[#fff3d6]">
-                  {loc(sel.nameL, lang)}
-                </h2>
-                <span className="rounded-full border border-[#f2c14e]/30 bg-[#f2c14e]/10 px-2.5 py-1 font-condensed text-sm tracking-wider text-[#ffe6a3]">
-                  {t("char.lvlShort", { n: level })}
-                </span>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#f4ead2]/70">
-                {unlocked ? loc(sel.descL, lang) : loc(sel.unlockL, lang)}
-              </p>
-              {unlocked ? (
-                <div className="mt-3">
-                  <div className="h-1.5 overflow-hidden rounded-full bg-black/50">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#f2c14e] to-[#ffe6a3]"
-                      style={{ width: `${(level / MAX_HERO_LEVEL) * 100}%` }}
+        {/* Detail pane */}
+        <div className="pane flex min-h-0 flex-col">
+          <div className="thin-scroll pane-scroll flex-1 p-2.5">
+            <div className="grid gap-2.5 lg:grid-cols-[minmax(0,0.64fr)_minmax(0,1.36fr)]">
+              {/* Left: identity, level, stats */}
+              <div className="min-w-0">
+                <div className="flex items-start gap-2.5">
+                  <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-[#f2c14e]/40 sm:h-28 sm:w-24">
+                    <Image
+                      src={sel.art}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="120px"
+                      className={`object-cover object-top ${unlocked ? "" : "opacity-70 grayscale"}`}
                     />
                   </div>
-                  <button
-                    type="button"
-                    disabled={maxed}
-                    onClick={handleUpgrade}
-                    className={`mt-3 w-full ${
-                      maxed
-                        ? "btn-ghost-sm cursor-default opacity-60"
-                        : affordable
-                          ? "btn-gold-sm"
-                          : "btn-ghost-sm"
-                    }`}
-                  >
-                    {maxed ? t("char.maxLevel") : t("char.levelUp", { cost })}
-                  </button>
-                  {flash && (
-                    <p className="mt-2 text-center text-xs font-semibold text-[#ff9a8a]">
-                      {flash}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/80">
+                      {loc(sel.titleL, lang)}
                     </p>
-                  )}
-                </div>
-              ) : (
-                <p className="mt-3 rounded-xl border border-[#f2c14e]/20 bg-[#f2c14e]/[0.06] px-3 py-2 text-[11px] leading-snug text-[#ffe6a3]/85">
-                  {t("char.heroLocked")}
-                </p>
-              )}
-            </div>
-          </div>
-        </aside>
-
-        {/* Right column */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-                {t("char.passive")}
-              </p>
-              <p className="mt-1 font-display text-base font-extrabold text-[#fff3d6]">
-                {loc(sel.passiveNameL, lang)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/70">
-                {loc(sel.perkL, lang)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-                {t("char.attackLabel")}
-              </p>
-              <p className="mt-1 flex items-center gap-2 font-display text-base font-extrabold text-[#fff3d6]">
-                <span
-                  className="inline-block h-3 w-3 shrink-0 rounded-full"
-                  style={{
-                    background: sel.castColor,
-                    boxShadow: `0 0 12px ${sel.castColor}`,
-                  }}
-                />
-                {loc(sel.attackNameL, lang)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/70">
-                {t("char.attack")}: {loc(WEAPONS[sel.startWeapon].nameL, lang)}
-              </p>
-            </div>
-          </div>
-
-          {/* Active & ultimate skills */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[#8bead8]/25 bg-gradient-to-br from-[#0e2b2b]/70 to-black/30 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/85">
-                  <BoltIcon className="h-3.5 w-3.5" />
-                  {t("char.active")}
-                </p>
-                <span className="rounded-full border border-[#8bead8]/30 bg-[#8bead8]/10 px-2 py-0.5 font-condensed text-[11px] tracking-wider text-[#c9fff5]">
-                  {t("char.cooldown", { s: sel.active.cooldown })}
-                </span>
-              </div>
-              <p className="mt-1 font-display text-base font-extrabold text-[#fff3d6]">
-                {loc(sel.active.nameL, lang)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/70">
-                {loc(sel.active.descL, lang)}
-              </p>
-              <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/40">
-                E · {sel.active.kind}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#ffd166]/30 bg-gradient-to-br from-[#2a2110]/70 to-black/30 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-[#ffd166]/90">
-                  <FlameIcon className="h-3.5 w-3.5" />
-                  {t("char.ultimate")}
-                </p>
-                <span className="rounded-full border border-[#ffd166]/30 bg-[#ffd166]/10 px-2 py-0.5 font-condensed text-[11px] tracking-wider text-[#ffe6a3]">
-                  {t("char.charge", { s: sel.ultimate.cooldown })}
-                </span>
-              </div>
-              <p className="mt-1 font-display text-base font-extrabold text-[#fff3d6]">
-                {loc(sel.ultimate.nameL, lang)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/70">
-                {loc(sel.ultimate.descL, lang)}
-              </p>
-              <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/40">
-                Q · {sel.ultimate.kind}
-              </p>
-            </div>
-          </div>
-
-          {/* Background, origin & strengths/weaknesses */}
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em]">
-              <span className="rounded-full border border-[#f2c14e]/30 bg-[#f2c14e]/10 px-2.5 py-1 text-[#ffe6a3]">
-                {sel.archetype}
-              </span>
-              <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[#f4ead2]/70">
-                {loc(REGIONS[sel.regionId]?.nameL, lang)}
-              </span>
-              <span className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[#f4ead2]/70">
-                {sel.culturalGroup}
-              </span>
-            </div>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#f4ead2]/85">
-              {loc(sel.backgroundL, lang)}
-            </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#7ee0a8]/25 bg-[#7ee0a8]/[0.06] p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#a9f2c8]">
-                  {t("char.strengths")}
-                </p>
-                <p className="mt-1 text-xs leading-snug text-[#f4ead2]/80">
-                  {loc(sel.strengthsL, lang)}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#ff9a8a]/25 bg-[#ff9a8a]/[0.06] p-2.5">
-                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#ffb3a8]">
-                  {t("char.weaknesses")}
-                </p>
-                <p className="mt-1 text-xs leading-snug text-[#f4ead2]/80">
-                  {loc(sel.weaknessesL, lang)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats */}
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-            <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-              {t("char.stats")}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {statCells.map(([label, val, icon]) => (
-                <div
-                  key={label}
-                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-2"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-[0.12em] text-[#f4ead2]/55">
-                    <span>{label}</span>
-                    <span className="text-[#f2c14e]/70">{icon}</span>
-                  </div>
-                  <div className="mt-0.5 font-condensed text-xl leading-none tracking-wide text-[#fff3d6]">
-                    {val}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Equipped slots */}
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-            <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-              {t("char.slots")}
-            </p>
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              {GEAR_SLOT_ORDER.map((slot) => {
-                const g = equippedGearForSlot(profile, selectedId, slot);
-                return (
-                  <div
-                    key={slot}
-                    className={`relative overflow-hidden rounded-2xl border p-2.5 ${
-                      g
-                        ? `gear-frame ${gearFrameClass(g.rarity)}`
-                        : "border-dashed border-white/15 bg-black/20"
-                    }`}
-                  >
-                    {g ? (
-                      <>
-                        <div className="flex items-center gap-3">
-                          <Image
-                            src={GEARS[g.defId].art}
-                            alt=""
-                            width={56}
-                            height={56}
-                            unoptimized
-                            className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/50">
-                              {gearSlotName(slot, lang)}
-                            </p>
-                            <p className="truncate font-display text-sm font-extrabold text-[#fff3d6]">
-                              {loc(GEARS[g.defId].nameL, lang)}
-                            </p>
-                            <p
-                              className={`font-condensed text-sm leading-none tracking-wider ${rarityTextClass(g.rarity)}`}
-                            >
-                              {rarityLabel(g.rarity, lang)}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="mt-2 text-[11px] leading-snug text-[#f4ead2]/65">
-                          {describeGear(g, lang)}
-                        </p>
-                        <div className="mt-2 flex gap-2">
-                          <button
-                            type="button"
-                            disabled={!unlocked}
-                            onClick={() => setPickSlot(slot)}
-                            className="flex-1 rounded-full border border-white/15 bg-white/5 px-2 py-1.5 font-condensed text-xs uppercase tracking-[0.14em] text-[#f4ead2]/85 transition hover:border-[#f2c14e]/60 disabled:opacity-40"
-                          >
-                            {t("char.equip")}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!unlocked}
-                            onClick={() => {
-                              unequipGear(selectedId, slot);
-                              onSound("equip");
-                            }}
-                            className="rounded-full border border-white/10 px-2.5 py-1.5 font-condensed text-xs uppercase tracking-[0.12em] text-[#f4ead2]/55 transition hover:text-[#ffb3a8] disabled:opacity-40"
-                          >
-                            {t("char.unequip")}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
+                    <h2 className="font-display text-lg font-black leading-tight text-[#fff3c4] sm:text-xl">
+                      {loc(sel.nameL, lang)}
+                    </h2>
+                    <div className="mt-1 flex flex-wrap gap-1 text-[8.5px] font-bold uppercase tracking-[0.1em]">
+                      <span className="rounded-full border border-[#f2c14e]/25 bg-[#f2c14e]/10 px-1.5 py-0.5 text-[#ffe6a3]">
+                        {sel.archetype}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-black/30 px-1.5 py-0.5 text-[#f4ead2]/65">
+                        {loc(REGIONS[sel.regionId]?.nameL, lang)}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-black/30 px-1.5 py-0.5 text-[#f4ead2]/65">
+                        {t("char.lvlShort", { n: level })}
+                      </span>
+                    </div>
+                    {isActive ? (
+                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#f2c14e]/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#ffe6a3]">
+                        <CheckIcon className="h-2.5 w-2.5" />
+                        {t("char.isActive")}
+                      </span>
+                    ) : unlocked ? (
                       <button
                         type="button"
-                        disabled={!unlocked}
-                        onClick={() => setPickSlot(slot)}
-                        className="flex h-full min-h-[132px] w-full flex-col items-center justify-center gap-1.5 text-center disabled:opacity-50"
+                        onClick={() => onSelectChar(selectedId)}
+                        className="btn-xs-gold mt-1.5 !px-2.5 !py-1 !text-[10px]"
                       >
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-xl leading-none text-[#f2c14e]/70">
-                          +
-                        </span>
-                        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/60">
-                          {gearSlotName(slot, lang)}
-                        </span>
-                        <span className="px-3 text-[10px] leading-snug text-[#f4ead2]/40">
-                          {t("char.emptySlot")}
-                        </span>
+                        {t("char.tapToActivate")}
                       </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {unlocked ? (
+                  <div className="mt-2">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-black/50">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#f2c14e] to-[#ffe6a3]"
+                        style={{ width: `${(level / MAX_HERO_LEVEL) * 100}%` }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={maxed}
+                      onClick={handleUpgrade}
+                      className={`mt-1.5 w-full ${
+                        maxed
+                          ? "btn-xs-ghost cursor-default opacity-60"
+                          : affordable
+                            ? "btn-xs-gold"
+                            : "btn-xs-ghost"
+                      }`}
+                    >
+                      {maxed ? t("char.maxLevel") : t("char.levelUp", { cost })}
+                    </button>
+                    {flash && (
+                      <p className="mt-1 text-center text-[10px] font-semibold text-[#ff9a8a]">
+                        {flash}
+                      </p>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                ) : (
+                  <p className="mt-2 rounded-lg border border-[#f2c14e]/20 bg-[#f2c14e]/[0.06] px-2 py-1.5 text-[10px] leading-snug text-[#ffe6a3]/85">
+                    {t("char.heroLocked")} {loc(sel.unlockL, lang)}
+                  </p>
+                )}
 
-          {/* Inventory */}
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-                {t("char.inventory")}
-              </p>
-              <span className="font-condensed text-sm tracking-wider text-[#f4ead2]/50">
-                {profile.gear.length}
-              </span>
-            </div>
-            {profile.gear.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-white/10 bg-black/20 p-4 text-center text-xs leading-relaxed text-[#f4ead2]/50">
-                {t("char.noGear")}
-              </p>
-            ) : (
-              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-                {profile.gear.map((g) => {
-                  const owner = equippedBy(profile, g.id);
-                  const mine = owner === selectedId;
-                  const def = GEARS[g.defId];
-                  return (
+                <div className="mt-2 grid grid-cols-4 gap-1">
+                  {statCells.map(([label, val]) => (
                     <div
-                      key={g.id}
-                      className={`gear-frame flex flex-col rounded-2xl bg-[#081410] p-2.5 ${gearFrameClass(g.rarity)}`}
+                      key={label}
+                      className="rounded-lg border border-white/10 bg-black/30 px-1.5 py-1"
                     >
-                      <div className="flex items-start gap-2.5">
-                        <Image
-                          src={def.art}
-                          alt=""
-                          width={56}
-                          height={56}
-                          unoptimized
-                          className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#f4ead2]/45">
-                            {gearSlotName(def.slot, lang)}
-                          </p>
-                          <p className="truncate font-display text-[13px] font-extrabold leading-tight text-[#fff3d6]">
-                            {loc(def.nameL, lang)}
-                          </p>
-                          <p
-                            className={`font-condensed text-sm leading-none tracking-wider ${rarityTextClass(g.rarity)}`}
-                          >
-                            {rarityLabel(g.rarity, lang)}
-                          </p>
-                        </div>
+                      <div className="truncate text-[7px] font-bold uppercase tracking-[0.08em] text-[#f4ead2]/50">
+                        {label}
                       </div>
-                      <p className="mt-2 text-[11px] leading-snug text-[#f4ead2]/65">
-                        {describeGear(g, lang)}
+                      <div className="font-condensed text-sm leading-tight tracking-wide text-[#fff3d6]">
+                        {val}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right: kit + lore + equipment */}
+              <div className="min-w-0 space-y-1.5">
+                <div className="grid gap-1.5 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#f2c14e]/20 bg-black/25 p-2">
+                    <p className="text-[7.5px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/75">
+                      {t("char.passive")}
+                    </p>
+                    <p className="mt-0.5 font-display text-[12.5px] font-extrabold leading-tight text-[#fff3d6]">
+                      {loc(sel.passiveNameL, lang)}
+                    </p>
+                    <p className="mt-0.5 text-[10px] leading-snug text-[#f4ead2]/70">
+                      {loc(sel.perkL, lang)}
+                    </p>
+                    <p className="mt-1 text-[8.5px] font-semibold uppercase tracking-[0.1em] text-[#f4ead2]/45">
+                      {loc(WEAPONS[sel.startWeapon].nameL, lang)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#8bead8]/25 bg-black/25 p-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[7.5px] font-bold uppercase tracking-[0.18em] text-[#8bead8]/85">
+                        {t("char.active")}
                       </p>
-                      <div className="mt-2.5 flex gap-1.5">
-                        {owner ? (
-                          mine ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                unequipGear(selectedId, def.slot);
-                                onSound("equip");
-                              }}
-                              className="flex-1 rounded-full border border-white/15 bg-white/5 px-2 py-1.5 font-condensed text-xs uppercase tracking-[0.12em] text-[#f4ead2]/80 hover:border-[#f2c14e]/50"
-                            >
-                              {t("char.unequip")}
-                            </button>
+                      <span className="font-condensed text-[10px] tracking-wider text-[#c9fff5]">
+                        {t("char.cooldown", { s: sel.active.cooldown })}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 font-display text-[12.5px] font-extrabold leading-tight text-[#fff3d6]">
+                      {loc(sel.active.nameL, lang)}
+                    </p>
+                    <p className="mt-0.5 line-clamp-3 text-[10px] leading-snug text-[#f4ead2]/70">
+                      {loc(sel.active.descL, lang)}
+                    </p>
+                    <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/40">
+                      E · {sel.active.kind}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#ffd166]/25 bg-black/25 p-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[7.5px] font-bold uppercase tracking-[0.18em] text-[#ffd166]/90">
+                        {t("char.ultimate")}
+                      </p>
+                      <span className="font-condensed text-[10px] tracking-wider text-[#ffe6a3]">
+                        {t("char.charge", { s: sel.ultimate.cooldown })}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 font-display text-[12.5px] font-extrabold leading-tight text-[#fff3d6]">
+                      {loc(sel.ultimate.nameL, lang)}
+                    </p>
+                    <p className="mt-0.5 line-clamp-3 text-[10px] leading-snug text-[#f4ead2]/70">
+                      {loc(sel.ultimate.descL, lang)}
+                    </p>
+                    <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/40">
+                      Q · {sel.ultimate.kind}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/25 p-2">
+                  <p className="text-[10.5px] leading-snug text-[#f4ead2]/80">
+                    {loc(sel.backgroundL, lang)}
+                  </p>
+                  <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                    <p className="rounded-lg border border-[#7ee0a8]/20 bg-[#7ee0a8]/[0.05] px-2 py-1 text-[9.5px] leading-snug text-[#f4ead2]/80">
+                      <span className="font-bold uppercase tracking-[0.1em] text-[#a9f2c8]">
+                        +{" "}
+                      </span>
+                      {loc(sel.strengthsL, lang)}
+                    </p>
+                    <p className="rounded-lg border border-[#ff9a8a]/20 bg-[#ff9a8a]/[0.05] px-2 py-1 text-[9.5px] leading-snug text-[#f4ead2]/80">
+                      <span className="font-bold uppercase tracking-[0.1em] text-[#ffb3a8]">
+                        −{" "}
+                      </span>
+                      {loc(sel.weaknessesL, lang)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Equipment slots */}
+                <div>
+                  <p className="mb-1 text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
+                    {t("char.slots")}
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {GEAR_SLOT_ORDER.map((slot) => {
+                      const g = equippedGearForSlot(profile, selectedId, slot);
+                      return (
+                        <div
+                          key={slot}
+                          className={`relative min-w-0 overflow-hidden rounded-xl border p-1.5 ${
+                            g
+                              ? `gear-frame ${gearFrameClass(g.rarity)}`
+                              : "border-dashed border-white/15 bg-black/20"
+                          }`}
+                        >
+                          {g ? (
+                            <>
+                              <div className="flex items-center gap-1.5">
+                                <Image
+                                  src={GEARS[g.defId].art}
+                                  alt=""
+                                  width={40}
+                                  height={40}
+                                  unoptimized
+                                  className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[7px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/45">
+                                    {gearSlotName(slot, lang)}
+                                  </p>
+                                  <p className="truncate text-[10.5px] font-extrabold text-[#fff3d6]">
+                                    {loc(GEARS[g.defId].nameL, lang)}
+                                  </p>
+                                  <p
+                                    className={`font-condensed text-[10px] leading-none tracking-wider ${rarityTextClass(g.rarity)}`}
+                                  >
+                                    {rarityLabel(g.rarity, lang)}
+                                  </p>
+                                </div>
+                              </div>
+                              <p className="mt-1 line-clamp-2 text-[8.5px] leading-snug text-[#f4ead2]/60">
+                                {describeGear(g, lang)}
+                              </p>
+                              <div className="mt-1 flex gap-1">
+                                <button
+                                  type="button"
+                                  disabled={!unlocked}
+                                  onClick={() => setPickSlot(slot)}
+                                  className="btn-xs-ghost flex-1 !px-2 !py-0.5 !text-[9px]"
+                                >
+                                  {t("char.equip")}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!unlocked}
+                                  onClick={() => {
+                                    unequipGear(selectedId, slot);
+                                    onSound("equip");
+                                  }}
+                                  className="rounded-full border border-white/10 px-2 py-0.5 text-[9px] uppercase text-[#f4ead2]/55 hover:text-[#ffb3a8] disabled:opacity-40"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </>
                           ) : (
-                            <span className="flex-1 rounded-full border border-white/10 bg-black/30 px-2 py-1.5 text-center text-[10px] font-semibold leading-tight text-[#f4ead2]/55">
-                              {t("char.equippedBy", {
-                                name: loc(CHARACTERS[owner].nameL, lang),
-                              })}
-                            </span>
-                          )
-                        ) : (
-                          <>
                             <button
                               type="button"
                               disabled={!unlocked}
-                              onClick={() => {
-                                equipGear(selectedId, g.id);
-                                onSound("equip");
-                              }}
-                              className="flex-1 rounded-full border border-[#f2c14e]/50 bg-[#f2c14e]/10 px-2 py-1.5 font-condensed text-xs uppercase tracking-[0.12em] text-[#ffe6a3] transition hover:bg-[#f2c14e]/20 disabled:opacity-40"
+                              onClick={() => setPickSlot(slot)}
+                              className="flex h-full min-h-[58px] w-full flex-col items-center justify-center gap-0.5 text-center disabled:opacity-45"
                             >
-                              {t("char.equip")}
+                              <span className="text-base leading-none text-[#f2c14e]/70">+</span>
+                              <span className="text-[8px] font-bold uppercase tracking-[0.12em] text-[#f4ead2]/55">
+                                {gearSlotName(slot, lang)}
+                              </span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSell(g)}
-                              className="rounded-full border border-white/10 px-2.5 py-1.5 font-condensed text-xs uppercase tracking-[0.08em] text-[#f4ead2]/55 transition hover:border-[#ff9a8a]/50 hover:text-[#ffb3a8]"
-                            >
-                              {t("char.sell", { gold: RARITY_SELL[g.rarity] })}
-                            </button>
-                          </>
-                        )}
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Inventory / slot picker */}
+                <div className="rounded-xl border border-white/10 bg-black/25 p-2">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <p className="text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
+                      {pickSlot
+                        ? t("char.pickForSlot", { slot: gearSlotName(pickSlot, lang) })
+                        : `${t("char.inventory")} (${profile.gear.length})`}
+                    </p>
+                    {pickSlot && (
+                      <button
+                        type="button"
+                        onClick={() => setPickSlot(null)}
+                        className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8bead8] hover:underline"
+                      >
+                        {t("char.close")}
+                      </button>
+                    )}
+                  </div>
+                  {pickSlot ? (
+                    pickerOptions.length > 0 ? (
+                      <div className="thin-scroll grid max-h-32 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+                        {pickerOptions.map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => {
+                              equipGear(selectedId, g.id);
+                              setPickSlot(null);
+                              onSound("equip");
+                            }}
+                            className={`flex items-center gap-1.5 rounded-lg border p-1 text-left transition hover:border-[#f2c14e]/60 ${gearFrameClass(g.rarity)}`}
+                          >
+                            <Image
+                              src={GEARS[g.defId].art}
+                              alt=""
+                              width={32}
+                              height={32}
+                              unoptimized
+                              className="h-8 w-8 shrink-0 rounded-md object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-[10px] font-extrabold text-[#fff3d6]">
+                                {loc(GEARS[g.defId].nameL, lang)}
+                              </p>
+                              <p
+                                className={`font-condensed text-[9.5px] leading-none tracking-wider ${rarityTextClass(g.rarity)}`}
+                              >
+                                {rarityLabel(g.rarity, lang)} · {describeGear(g, lang)}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
                       </div>
+                    ) : (
+                      <p className="text-[10px] italic text-[#f4ead2]/40">{t("char.noGear")}</p>
+                    )
+                  ) : profile.gear.length > 0 ? (
+                    <div className="thin-scroll grid max-h-28 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+                      {profile.gear.map((g) => {
+                        const owner = equippedBy(profile, g.id);
+                        return (
+                          <div
+                            key={g.id}
+                            className={`flex items-center gap-1.5 rounded-lg border p-1 ${gearFrameClass(g.rarity)}`}
+                          >
+                            <Image
+                              src={GEARS[g.defId].art}
+                              alt=""
+                              width={30}
+                              height={30}
+                              unoptimized
+                              className="h-7 w-7 shrink-0 rounded-md object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[9.5px] font-extrabold text-[#fff3d6]">
+                                {loc(GEARS[g.defId].nameL, lang)}{" "}
+                                <span className={rarityTextClass(g.rarity)}>
+                                  {rarityLabel(g.rarity, lang)}
+                                </span>
+                              </p>
+                              <p className="truncate text-[8px] text-[#f4ead2]/50">
+                                {owner
+                                  ? t("char.equippedBy", {
+                                      name: loc(CHARACTERS[owner].nameL, lang),
+                                    })
+                                  : t("char.unequipped")}
+                              </p>
+                            </div>
+                            {!owner && (
+                              <button
+                                type="button"
+                                onClick={() => handleSell(g)}
+                                className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-[8px] uppercase text-[#a9f2c8] hover:border-[#7ee0a8]/50"
+                              >
+                                +{RARITY_SELL[g.rarity]}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  ) : (
+                    <p className="text-[10px] italic leading-snug text-[#f4ead2]/40">
+                      {t("char.noGear")}
+                    </p>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Gear picker modal */}
-      {pickSlot && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setPickSlot(null)}
-        >
-          <div
-            className="thin-scroll max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#f2c14e]/30 bg-gradient-to-b from-[#10231d] to-[#06100d] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-display text-lg font-extrabold text-[#fff3d6]">
-                {t("char.pickForSlot", {
-                  slot: gearSlotName(pickSlot, lang),
-                })}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPickSlot(null)}
-                className="btn-icon"
-                aria-label={t("char.close")}
-              >
-                <span className="text-xl leading-none">×</span>
-              </button>
-            </div>
-            <div className="mt-4 flex flex-col gap-2.5">
-              {pickerOptions.length === 0 && (
-                <p className="rounded-xl border border-dashed border-white/10 bg-black/25 p-4 text-center text-xs text-[#f4ead2]/55">
-                  {t("char.noGear")}
-                </p>
-              )}
-              {pickerOptions.map((g) => {
-                const def = GEARS[g.defId];
-                const cur = profile.equipped[selectedId]?.[pickSlot] === g.id;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    disabled={cur}
-                    onClick={() => {
-                      equipGear(selectedId, g.id);
-                      onSound("equip");
-                      setPickSlot(null);
-                    }}
-                    className={`gear-frame flex items-center gap-3 rounded-2xl p-3 text-left transition ${gearFrameClass(g.rarity)} ${
-                      cur ? "opacity-60" : "hover:brightness-110"
-                    }`}
-                  >
-                    <Image
-                      src={def.art}
-                      alt=""
-                      width={56}
-                      height={56}
-                      unoptimized
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-sm font-extrabold text-[#fff3d6]">
-                        {loc(def.nameL, lang)}
-                      </p>
-                      <p
-                        className={`font-condensed text-sm leading-none tracking-wider ${rarityTextClass(g.rarity)}`}
-                      >
-                        {rarityLabel(g.rarity, lang)}
-                      </p>
-                      <p className="mt-1 text-[11px] leading-snug text-[#f4ead2]/65">
-                        {describeGear(g, lang)}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-condensed text-xs uppercase tracking-[0.14em] text-[#ffe6a3]">
-                      {cur ? t("common.owned") : t("char.equip")}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </MenuFrame>
   );
 }
@@ -2892,8 +2898,7 @@ export function CodexScreen(
   const [cls, setCls] = useState("all");
   const [region, setRegion] = useState("all");
   const [seenFilter, setSeenFilter] = useState<"all" | "seen" | "unseen">("all");
-  const [visible, setVisible] = useState(24);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string>(ENEMY_ORDER[0]);
   const [achCat, setAchCat] = useState<string>("all");
 
   const seenSet = new Set(profile.seenEnemies);
@@ -2922,7 +2927,6 @@ export function CodexScreen(
       (seen ? e.loreL.en.toLowerCase() : "");
     return base.includes(q);
   });
-  const shown = filtered.slice(0, visible);
 
   const doneAch = ACHIEVEMENTS.filter((a) => profile.claimedAchievements.includes(a.id)).length;
   const achList = ACHIEVEMENTS.filter((a) => achCat === "all" || a.category === achCat).sort((a, b) => {
@@ -2931,6 +2935,7 @@ export function CodexScreen(
     return ad - bd;
   });
 
+  const detail = selected;
   const detailEnemy = detail ? ENEMIES[detail] : null;
   const detailSeen = detail ? seenSet.has(detail) : false;
 
@@ -2945,428 +2950,383 @@ export function CodexScreen(
         showGold
       />
 
-      <header className="mb-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-[#ffb38a]/90">
-          {t("codex.eyebrow")}
-        </p>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-display text-3xl font-black text-[#fff3c4] sm:text-4xl">
-            {t("codex.title")}
-          </h1>
-          <div className="flex gap-2 text-[11px] font-bold uppercase tracking-[0.14em]">
-            <span className="rounded-full border border-[#ffb38a]/30 bg-black/40 px-3 py-1.5 text-[#ffd9a8]">
-              {t("codex.encountered", { seen: seenCount, total: ENEMY_ORDER.length })}
-            </span>
-            <span className="rounded-full border border-[#f2c14e]/30 bg-black/40 px-3 py-1.5 text-[#ffe6a3]">
-              {t("codex.achSummary", { done: doneAch, total: ACHIEVEMENTS.length })}
-            </span>
-          </div>
+      <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <MapIcon className="h-5 w-5 text-[#ffb38a]" />
+        <h1 className="menu-title text-xl sm:text-2xl">{t("codex.title")}</h1>
+        <span className="short-hide rounded-full border border-[#ffb38a]/30 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ffd9a8]">
+          {t("codex.encountered", { seen: seenCount, total: ENEMY_ORDER.length })}
+        </span>
+        <span className="short-hide hidden rounded-full border border-[#f2c14e]/30 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ffe6a3] sm:inline">
+          {t("codex.achSummary", { done: doneAch, total: ACHIEVEMENTS.length })}
+        </span>
+        <div className="ml-auto flex items-center gap-1.5">
+          {(
+            [
+              ["bestiary", t("codex.tabBestiary"), <MapIcon key="i" className="h-3.5 w-3.5" />],
+              ["achievements", t("codex.tabAchievements"), <TrophyIcon key="i" className="h-3.5 w-3.5" />],
+            ] as const
+          ).map(([key, label, icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-condensed text-sm uppercase leading-none tracking-[0.1em] transition ${
+                tab === key
+                  ? "border-[#ffe6a3]/70 bg-gradient-to-b from-[#f7cf68] to-[#c98826] text-[#1a0e03] shadow-[0_6px_18px_rgba(242,193,78,0.25)]"
+                  : "border-white/12 bg-black/35 text-[#f4ead2]/75 hover:border-[#f2c14e]/50 hover:text-[#ffe6a3]"
+              }`}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
         </div>
-        <p className="mt-1.5 max-w-3xl text-sm text-[#f4ead2]/65">{t("codex.sub")}</p>
-      </header>
-
-      {/* Tabs */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        {(
-          [
-            ["bestiary", t("codex.tabBestiary"), <MapIcon key="i" className="h-4 w-4" />],
-            ["achievements", t("codex.tabAchievements"), <TrophyIcon key="i" className="h-4 w-4" />],
-          ] as const
-        ).map(([key, label, icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-condensed text-lg uppercase tracking-[0.14em] transition ${
-              tab === key
-                ? "border-[#ffe6a3]/70 bg-gradient-to-b from-[#f7cf68] to-[#c98826] text-[#1a0e03] shadow-[0_8px_26px_rgba(242,193,78,0.28)]"
-                : "border-white/12 bg-black/35 text-[#f4ead2]/75 hover:border-[#f2c14e]/50 hover:text-[#ffe6a3]"
-            }`}
-          >
-            {icon}
-            {label}
-          </button>
-        ))}
       </div>
 
       {tab === "bestiary" && (
-        <>
-          <div className="mb-4 space-y-2.5 rounded-2xl border border-white/10 bg-black/40 p-3 backdrop-blur-sm sm:p-4">
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setVisible(24);
-                }}
-                placeholder={t("codex.searchPlaceholder")}
-                className="w-full rounded-xl border border-white/15 bg-[#04100d]/80 px-3.5 py-2 text-sm text-[#fff3d6] outline-none placeholder:text-[#f4ead2]/35 focus:border-[#f2c14e]/70"
-              />
-              <select
-                value={cls}
-                onChange={(e) => {
-                  setCls(e.target.value);
-                  setVisible(24);
-                }}
-                aria-label={t("codex.classLabel")}
-                className="rounded-xl border border-white/15 bg-[#04100d] px-3 py-2 text-sm text-[#fff3d6] outline-none focus:border-[#f2c14e]/70"
-              >
-                <option value="all">{t("codex.allClasses")}</option>
-                {Object.keys(CLASS_KEY).map((c) => (
-                  <option key={c} value={c}>
-                    {t(CLASS_KEY[c])}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={region}
-                onChange={(e) => {
-                  setRegion(e.target.value);
-                  setVisible(24);
-                }}
-                aria-label={t("codex.region")}
-                className="rounded-xl border border-white/15 bg-[#04100d] px-3 py-2 text-sm text-[#fff3d6] outline-none focus:border-[#f2c14e]/70"
-              >
-                <option value="all">{t("codex.allRegions")}</option>
-                {REGION_ORDER.map((rid) => (
-                  <option key={rid} value={rid}>
-                    {loc(REGIONS[rid].nameL, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+          {/* Filters — one slim row */}
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("codex.searchPlaceholder")}
+              className="field !w-[150px] !py-1 !text-[11px] sm:!w-[210px]"
+            />
+            <select
+              value={cls}
+              onChange={(e) => setCls(e.target.value)}
+              aria-label={t("codex.classLabel")}
+              className="field !w-auto !py-1 !text-[11px]"
+            >
+              <option value="all">{t("codex.allClasses")}</option>
+              {Object.keys(CLASS_KEY).map((c) => (
+                <option key={c} value={c}>
+                  {t(CLASS_KEY[c])}
+                </option>
+              ))}
+            </select>
+            <select
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              aria-label={t("codex.region")}
+              className="field hidden !w-auto !py-1 !text-[11px] sm:block"
+            >
+              <option value="all">{t("codex.allRegions")}</option>
+              {REGION_ORDER.map((rid) => (
+                <option key={rid} value={rid}>
+                  {loc(REGIONS[rid].nameL, lang)}
+                </option>
+              ))}
+            </select>
+            <div className="short-hide flex items-center gap-1.5">
               {(["all", "seen", "unseen"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
-                  onClick={() => {
-                    setSeenFilter(f);
-                    setVisible(24);
-                  }}
-                  className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
+                  onClick={() => setSeenFilter(f)}
+                  className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] transition ${
                     seenFilter === f
                       ? "border-[#8bead8] bg-[#8bead8]/15 text-[#c9fff5]"
-                      : "border-white/12 bg-black/30 text-[#f4ead2]/60 hover:border-[#8bead8]/50"
+                      : "border-white/12 bg-black/30 text-[#f4ead2]/55 hover:border-[#8bead8]/50"
                   }`}
                 >
                   {f === "all" ? t("codex.all") : f === "seen" ? t("codex.seenOnly") : t("codex.unseenOnly")}
                 </button>
               ))}
-              <span className="ml-auto text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f4ead2]/45">
-                {t("codex.count", { shown: filtered.length, total: ENEMY_ORDER.length })}
-              </span>
             </div>
+            <span className="short-hide ml-auto text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f4ead2]/45">
+              {t("codex.count", { shown: filtered.length, total: ENEMY_ORDER.length })}
+            </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((id) => {
-              const e = ENEMIES[id];
-              if (!e) return null;
-              const seen = seenSet.has(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setDetail(id)}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border bg-gradient-to-b from-[#10231d] to-[#07120f] text-left transition hover:-translate-y-0.5 hover:border-[#ffb38a]/60 ${
-                    e.classification === "boss" || e.classification === "legendary"
-                      ? "border-[#ff8a3d]/45"
-                      : "border-white/10"
-                  }`}
-                >
-                  <div className="relative h-44 w-full overflow-hidden">
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] gap-2.5">
+            {/* Bestiary grid */}
+            <div className="pane thin-scroll pane-scroll grid auto-rows-min grid-cols-2 content-start gap-1.5 p-1.5 sm:grid-cols-3">
+              {filtered.map((id) => {
+                const e = ENEMIES[id];
+                if (!e) return null;
+                const seen = seenSet.has(id);
+                const active = id === detail;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSelected(id)}
+                    className={`group relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-gradient-to-b from-[#10231d] to-[#07120f] text-left transition hover:-translate-y-0.5 ${
+                      active
+                        ? "border-[#ffb38a] shadow-[0_0_18px_rgba(255,156,120,0.18)]"
+                        : e.classification === "boss" || e.classification === "legendary"
+                          ? "border-[#ff8a3d]/40 hover:border-[#ffb38a]/60"
+                          : "border-white/10 hover:border-[#ffb38a]/50"
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3.1] w-full overflow-hidden">
+                      <Image
+                        src={enemyArt(id)}
+                        alt={seen ? loc(e.nameL, lang) : ""}
+                        fill
+                        unoptimized
+                        sizes="160px"
+                        className={`object-cover object-center transition duration-500 group-hover:scale-105 ${
+                          seen ? "" : "opacity-45 grayscale"
+                        }`}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
+                      <span
+                        className={`absolute left-1 top-1 rounded-full border px-1.5 py-px text-[7.5px] font-extrabold uppercase tracking-[0.08em] backdrop-blur-sm ${CLASS_TONE[e.classification] ?? CLASS_TONE.common}`}
+                      >
+                        {t(CLASS_KEY[e.classification] ?? "codex.class.common")}
+                      </span>
+                      {!seen && (
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-[#f4ead2]/65">
+                          <LockIcon className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="px-1.5 pb-1.5 pt-1">
+                      <p className="truncate text-[10.5px] font-extrabold leading-tight text-[#fff3d6]">
+                        {loc(e.nameL, lang)}
+                      </p>
+                      <p className="truncate text-[7.5px] font-semibold uppercase tracking-[0.08em] text-[#f4ead2]/45">
+                        {loc(REGIONS[e.regionId]?.nameL, lang)}
+                        {seen ? ` · ${"★".repeat(e.difficulty)}` : ""}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+              {filtered.length === 0 && (
+                <p className="col-span-full px-3 py-8 text-center text-xs text-[#f4ead2]/55">
+                  {t("alamat.noResults")}
+                </p>
+              )}
+            </div>
+
+            {/* Inline detail — no modal */}
+            <div className="pane thin-scroll pane-scroll flex flex-col">
+              {detailEnemy ? (
+                <>
+                  <div className="relative h-28 w-full shrink-0 overflow-hidden sm:h-32">
                     <Image
-                      src={enemyArt(id)}
-                      alt={seen ? loc(e.nameL, lang) : ""}
+                      src={enemyArt(detail)}
+                      alt={detailSeen ? loc(detailEnemy.nameL, lang) : ""}
                       fill
                       unoptimized
-                      sizes="(max-width:640px) 100vw, 340px"
-                      className={`object-cover object-center transition duration-500 group-hover:scale-105 ${
-                        seen ? "" : "opacity-45 grayscale"
-                      }`}
+                      sizes="(max-width:768px) 50vw, 520px"
+                      className={`object-cover object-center ${detailSeen ? "" : "opacity-45 grayscale"}`}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#07120f] via-transparent to-transparent" />
-                    <span
-                      className={`absolute left-2.5 top-2.5 rounded-full border px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] backdrop-blur-sm ${CLASS_TONE[e.classification] ?? CLASS_TONE.common}`}
-                    >
-                      {t(CLASS_KEY[e.classification] ?? "codex.class.common")}
-                    </span>
-                    {seen ? (
-                      <span className="absolute right-2.5 top-2.5 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-[10px] font-bold tracking-[0.1em] text-[#ffd166]">
-                        {"★".repeat(e.difficulty)}
-                      </span>
-                    ) : (
-                      <span className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#f4ead2]/65">
-                        <LockIcon className="h-3 w-3" />
-                        {t("codex.unseenBadge")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-display text-base font-extrabold leading-tight text-[#fff3d6]">
-                        {loc(e.nameL, lang)}
-                      </h3>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b1a15] via-[#0b1a15]/25 to-transparent" />
+                    <div className="absolute bottom-2 left-3 right-3">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[8.5px] font-extrabold uppercase tracking-[0.1em] ${CLASS_TONE[detailEnemy.classification] ?? CLASS_TONE.common}`}
+                        >
+                          {t(CLASS_KEY[detailEnemy.classification] ?? "codex.class.common")}
+                        </span>
+                        {detailSeen && (
+                          <span className="rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] font-bold leading-none text-[#ffd166]">
+                            {"★".repeat(detailEnemy.difficulty)}
+                            <span className="text-white/20">{"★".repeat(5 - detailEnemy.difficulty)}</span>
+                          </span>
+                        )}
+                        <span className="rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.1em] text-[#f4ead2]/75">
+                          {loc(REGIONS[detailEnemy.regionId]?.nameL, lang)}
+                        </span>
+                      </div>
+                      <h2 className="mt-0.5 font-display text-xl font-black leading-tight text-[#fff3c4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-2xl">
+                        {loc(detailEnemy.nameL, lang)}
+                      </h2>
+                      {detailEnemy.altNames && detailEnemy.altNames.length > 0 && (
+                        <p className="text-[10px] italic text-[#ffe6a3]/75">
+                          {detailEnemy.altNames.join(" · ")}
+                        </p>
+                      )}
                     </div>
-                    <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#f4ead2]/45">
-                      {loc(REGIONS[e.regionId]?.nameL, lang)} · {e.culturalGroup}
-                    </p>
-                    <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-[#f4ead2]/70">
-                      {seen ? loc(e.loreL, lang) : t("codex.lockedLore")}
-                    </p>
                   </div>
-                </button>
-              );
-            })}
-          </div>
-          {shown.length < filtered.length && (
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => setVisible((v) => v + 24)}
-                className="btn-ghost-sm"
-              >
-                +{filtered.length - shown.length}
-              </button>
+
+                  {detailSeen ? (
+                    <div className="space-y-2 p-3">
+                      <p className="text-[12px] leading-relaxed text-[#f4ead2]/85">
+                        {loc(detailEnemy.loreL, lang)}
+                      </p>
+                      <div className="grid grid-cols-4 gap-1 text-center">
+                        {[
+                          [t("codex.hp"), detailEnemy.hp],
+                          [t("codex.dmg"), detailEnemy.dmg],
+                          [t("codex.xp"), detailEnemy.xp],
+                          [t("codex.group"), detailEnemy.culturalGroup],
+                        ].map(([label, val]) => (
+                          <div
+                            key={String(label)}
+                            className="min-w-0 rounded-lg border border-white/10 bg-black/30 px-1.5 py-1"
+                          >
+                            <div className="truncate text-[7.5px] font-bold uppercase tracking-[0.1em] text-[#f4ead2]/45">
+                              {label}
+                            </div>
+                            <div className="truncate font-condensed text-[13px] leading-tight tracking-wide text-[#ffe6a3]">
+                              {val}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="grid gap-1.5 sm:grid-cols-2">
+                        <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                          <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#ffb38a]/85">
+                            {t("codex.attacks")}
+                          </p>
+                          <ul className="mt-1 space-y-0.5 text-[10.5px] leading-snug text-[#f4ead2]/80">
+                            {detailEnemy.attacksL.map((a, i) => (
+                              <li key={i}>• {loc(a, lang)}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                          <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#ffb38a]/85">
+                            {t("codex.abilities")}
+                          </p>
+                          <ul className="mt-1 space-y-0.5 text-[10.5px] leading-snug text-[#f4ead2]/80">
+                            {detailEnemy.abilitiesL.map((a, i) => (
+                              <li key={i}>• {loc(a, lang)}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                          <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#ffb38a]/85">
+                            {t("codex.ai")}
+                          </p>
+                          <p className="mt-1 text-[10.5px] leading-snug text-[#f4ead2]/80">
+                            {loc(detailEnemy.aiL, lang)}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-black/25 p-2">
+                          <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#ffb38a]/85">
+                            {t("codex.spawn")}
+                          </p>
+                          <p className="mt-1 text-[10.5px] leading-snug text-[#f4ead2]/80">
+                            {loc(detailEnemy.spawnL, lang)}
+                          </p>
+                          {detailEnemy.loot?.noteL && (
+                            <p className="mt-1 text-[10px] italic text-[#ffe6a3]/70">
+                              {t("codex.loot")}: {loc(detailEnemy.loot.noteL, lang)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      {detailEnemy.sources && detailEnemy.sources.length > 0 && (
+                        <details className="rounded-lg border border-white/10 bg-black/25 p-2">
+                          <summary className="cursor-pointer text-[8px] font-bold uppercase tracking-[0.2em] text-[#ffb38a]/85">
+                            {t("codex.sources")}
+                          </summary>
+                          <ul className="mt-1 space-y-0.5 text-[10px] leading-snug text-[#f4ead2]/60">
+                            {detailEnemy.sources.map((s, i) => (
+                              <li key={i}>• {s}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
+                      <LockIcon className="h-6 w-6 text-[#f4ead2]/35" />
+                      <p className="max-w-xs text-xs leading-relaxed text-[#f4ead2]/65">
+                        {t("codex.lockedLore")}
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="p-4 text-center text-xs text-[#f4ead2]/55">
+                  {t("codex.selectEnemy")}
+                </p>
+              )}
             </div>
-          )}
-        </>
+          </div>
+        </div>
       )}
 
       {tab === "achievements" && (
-        <>
-          <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-3">
-            {ACH_CATS.map(([key, labelKey]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setAchCat(key)}
-                className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                  achCat === key
-                    ? "border-[#f2c14e] bg-[#f2c14e] text-[#1a0e03]"
-                    : "border-white/12 bg-black/30 text-[#f4ead2]/65 hover:border-[#f2c14e]/50"
-                }`}
-              >
-                {t(labelKey)}
-              </button>
-            ))}
-            <div className="ml-auto min-w-[160px] flex-1 sm:max-w-[220px]">
-              <div className="h-2 overflow-hidden rounded-full bg-black/60">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#f2c14e] to-[#ffe6a3]"
-                  style={{ width: `${(doneAch / Math.max(1, ACHIEVEMENTS.length)) * 100}%` }}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {achList.map((a) => {
-              const p = achievementProgress(a, profile);
-              return (
-                <div
-                  key={a.id}
-                  className={`rounded-2xl border p-4 ${
-                    p.claimed
-                      ? "border-[#7ee0a8]/40 bg-gradient-to-b from-[#12301f] to-[#07120f]"
-                      : "border-white/10 bg-gradient-to-b from-[#10231d] to-[#07120f]"
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="pane flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-white/10 p-2">
+              {ACH_CATS.map(([key, labelKey]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAchCat(key)}
+                  className={`btn-xs-ghost !px-2.5 !py-1 !text-[10px] ${
+                    achCat === key ? "!border-[#f2c14e] !bg-[#f2c14e] !text-[#1a0e03]" : ""
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
-                      {t(
-                        (`codex.achCategory${a.category.charAt(0).toUpperCase()}${a.category.slice(1)}`) as UIKey,
-                      )}
-                    </p>
-                    {p.claimed ? (
-                      <span className="flex items-center gap-1 rounded-full bg-[#2f8a62]/40 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#a9f2c8]">
-                        <CheckIcon className="h-3 w-3" />
-                        {t("codex.achDone", { gold: a.rewardGold })}
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-[#ffd166]/30 bg-[#ffd166]/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#ffe6a3]">
-                        {t("codex.achReward", { gold: a.rewardGold })}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-1.5 font-display text-base font-extrabold text-[#fff3d6]">
-                    {loc(a.nameL, lang)}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#f4ead2]/65">
-                    {loc(a.descL, lang)}
-                  </p>
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[#f4ead2]/55">
-                      <span>
-                        {p.claimed ? t("alamat.completed") : t("codex.achInProgress")}
-                      </span>
-                      <span className="font-condensed text-sm text-[#ffe6a3]">
-                        {t("codex.achProgressLabel", { value: p.value, goal: p.goal })}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/60">
-                      <div
-                        className={`h-full rounded-full ${
-                          p.claimed
-                            ? "bg-gradient-to-r from-[#2f8a62] to-[#a9f2c8]"
-                            : "bg-gradient-to-r from-[#b3261e] via-[#f2c14e] to-[#ffe6a3]"
-                        }`}
-                        style={{ width: `${Math.min(100, (p.value / Math.max(1, p.goal)) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {/* Detail modal */}
-      {detail && detailEnemy && (
-        <div
-          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/75 px-3 py-6 backdrop-blur-sm sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setDetail(null)}
-        >
-          <article
-            className="anim-pop-in relative w-full max-w-2xl overflow-hidden rounded-3xl border border-[#ffb38a]/35 bg-gradient-to-b from-[#12251f] to-[#06100d] shadow-[0_30px_90px_rgba(0,0,0,0.7)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="relative h-52 w-full overflow-hidden sm:h-64">
-              <Image
-                src={enemyArt(detail)}
-                alt={detailSeen ? loc(detailEnemy.nameL, lang) : ""}
-                fill
-                unoptimized
-                sizes="(max-width:768px) 100vw, 680px"
-                className={`object-cover object-center ${detailSeen ? "" : "opacity-45 grayscale"}`}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0b1a15] via-[#0b1a15]/25 to-transparent" />
-              <button
-                type="button"
-                onClick={() => setDetail(null)}
-                aria-label={t("codex.close")}
-                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/70 text-lg text-[#fff3d6] transition hover:border-[#f2c14e]"
-              >
-                ✕
-              </button>
-              <div className="absolute bottom-3 left-4 right-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${CLASS_TONE[detailEnemy.classification] ?? CLASS_TONE.common}`}
-                  >
-                    {t(CLASS_KEY[detailEnemy.classification] ?? "codex.class.common")}
-                  </span>
-                  {detailSeen && (
-                    <span className="rounded-full border border-white/15 bg-black/60 px-2.5 py-0.5 text-[11px] font-bold text-[#ffd166]">
-                      {"★".repeat(detailEnemy.difficulty)}
-                      <span className="text-white/20">{"★".repeat(5 - detailEnemy.difficulty)}</span>
-                    </span>
-                  )}
-                  <span className="rounded-full border border-white/15 bg-black/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/75">
-                    {loc(REGIONS[detailEnemy.regionId]?.nameL, lang)}
-                  </span>
-                </div>
-                <h2 className="mt-1 font-display text-2xl font-black text-[#fff3c4] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-3xl">
-                  {loc(detailEnemy.nameL, lang)}
-                </h2>
-                {detailEnemy.altNames && detailEnemy.altNames.length > 0 && (
-                  <p className="text-[11px] italic text-[#ffe6a3]/75">
-                    {detailEnemy.altNames.join(" · ")}
-                  </p>
-                )}
-              </div>
+                  {t(labelKey)}
+                </button>
+              ))}
+              <span className="short-hide hidden text-[10px] text-[#f4ead2]/50 md:inline">
+                {t("codex.achNoModal")}
+              </span>
+              <span className="ml-auto text-[10px] font-bold uppercase tracking-[0.12em] text-[#ffe6a3]">
+                {t("codex.achSummary", { done: doneAch, total: ACHIEVEMENTS.length })}
+              </span>
             </div>
-
-            {detailSeen ? (
-              <div className="thin-scroll max-h-[54vh] space-y-3.5 overflow-y-auto p-4 sm:p-5">
-                <p className="text-[13px] leading-relaxed text-[#f4ead2]/85">
-                  {loc(detailEnemy.loreL, lang)}
-                </p>
-                <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-                  {[
-                    [t("codex.hp"), detailEnemy.hp],
-                    [t("codex.dmg"), detailEnemy.dmg],
-                    [t("codex.xp"), detailEnemy.xp],
-                    [t("codex.group"), detailEnemy.culturalGroup],
-                  ].map(([label, val]) => (
-                    <div key={String(label)} className="rounded-xl border border-white/10 bg-black/30 px-2 py-2">
-                      <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#f4ead2]/45">
-                        {label}
+            <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-1 content-start gap-1.5 p-1.5 sm:grid-cols-2 xl:grid-cols-3">
+              {achList.map((a) => {
+                const p = achievementProgress(a, profile);
+                return (
+                  <div
+                    key={a.id}
+                    className={`rounded-xl border p-2.5 ${
+                      p.claimed
+                        ? "border-[#7ee0a8]/40 bg-gradient-to-b from-[#12301f] to-[#07120f]"
+                        : "border-white/10 bg-gradient-to-b from-[#10231d] to-[#07120f]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#f2c14e]/75">
+                        {t(
+                          (`codex.achCategory${a.category.charAt(0).toUpperCase()}${a.category.slice(1)}`) as UIKey,
+                        )}
+                      </p>
+                      {p.claimed ? (
+                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#2f8a62]/40 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.1em] text-[#a9f2c8]">
+                          <CheckIcon className="h-2.5 w-2.5" />
+                          {t("codex.achDone", { gold: a.rewardGold })}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-[#ffd166]/30 bg-[#ffd166]/10 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.1em] text-[#ffe6a3]">
+                          {t("codex.achReward", { gold: a.rewardGold })}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 font-display text-sm font-extrabold leading-tight text-[#fff3d6]">
+                      {loc(a.nameL, lang)}
+                    </h3>
+                    <p className="mt-0.5 text-[10.5px] leading-snug text-[#f4ead2]/65">
+                      {loc(a.descL, lang)}
+                    </p>
+                    <div className="mt-2">
+                      <div className="flex items-center justify-between text-[9px] font-bold tracking-wider text-[#f4ead2]/55">
+                        <span>{p.claimed ? t("alamat.completed") : t("codex.achInProgress")}</span>
+                        <span className="font-condensed text-xs text-[#ffe6a3]">
+                          {t("codex.achProgressLabel", { value: p.value, goal: p.goal })}
+                        </span>
                       </div>
-                      <div className="mt-0.5 truncate font-condensed text-lg leading-none tracking-wide text-[#ffe6a3]">
-                        {val}
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60">
+                        <div
+                          className={`h-full rounded-full ${
+                            p.claimed
+                              ? "bg-gradient-to-r from-[#2f8a62] to-[#a9f2c8]"
+                              : "bg-gradient-to-r from-[#b3261e] via-[#f2c14e] to-[#ffe6a3]"
+                          }`}
+                          style={{ width: `${Math.min(100, (p.value / Math.max(1, p.goal)) * 100)}%` }}
+                        />
                       </div>
                     </div>
-                  ))}
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#ffb38a]/85">
-                      {t("codex.attacks")}
-                    </p>
-                    <ul className="mt-1.5 space-y-1 text-xs leading-snug text-[#f4ead2]/80">
-                      {detailEnemy.attacksL.map((a, i) => (
-                        <li key={i}>• {loc(a, lang)}</li>
-                      ))}
-                    </ul>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#ffb38a]/85">
-                      {t("codex.abilities")}
-                    </p>
-                    <ul className="mt-1.5 space-y-1 text-xs leading-snug text-[#f4ead2]/80">
-                      {detailEnemy.abilitiesL.map((a, i) => (
-                        <li key={i}>• {loc(a, lang)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#ffb38a]/85">
-                      {t("codex.ai")}
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#f4ead2]/80">
-                      {loc(detailEnemy.aiL, lang)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#ffb38a]/85">
-                      {t("codex.spawn")}
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#f4ead2]/80">
-                      {loc(detailEnemy.spawnL, lang)}
-                    </p>
-                    {detailEnemy.loot?.noteL && (
-                      <p className="mt-1.5 text-[11px] italic text-[#ffe6a3]/70">
-                        {t("codex.loot")}: {loc(detailEnemy.loot.noteL, lang)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {detailEnemy.sources && detailEnemy.sources.length > 0 && (
-                  <details className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <summary className="cursor-pointer text-[9px] font-bold uppercase tracking-[0.22em] text-[#ffb38a]/85">
-                      {t("codex.sources")}
-                    </summary>
-                    <ul className="mt-1.5 space-y-1 text-[11px] leading-snug text-[#f4ead2]/60">
-                      {detailEnemy.sources.map((s, i) => (
-                        <li key={i}>• {s}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            ) : (
-              <div className="p-5 text-center">
-                <p className="mx-auto max-w-md text-sm leading-relaxed text-[#f4ead2]/70">
-                  {t("codex.lockedLore")}
-                </p>
-              </div>
-            )}
-          </article>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
     </MenuFrame>

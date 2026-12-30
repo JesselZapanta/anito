@@ -21,7 +21,12 @@ import {
 import { PH_MAP_H, PH_MAP_W, PH_REGION_SHAPES } from "@/game/data/ph-map";
 import { isChapterUnlocked, isCharacterUnlocked } from "@/game/profile";
 import type { CharacterId, RegionId } from "@/game/types";
-import { MenuFrame, TopBar, type MenuChromeProps } from "./Menus";
+import {
+  ActiveHeroChip,
+  MenuFrame,
+  TopBar,
+  type MenuChromeProps,
+} from "./Menus";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -57,8 +62,7 @@ const STAR = (n: number) => "★".repeat(n) + "☆".repeat(Math.max(0, 5 - n));
 export function WorldMapScreen(
   props: MenuChromeProps & {
     onBack: () => void;
-    selectedChar: CharacterId;
-    onSelectChar: (id: CharacterId) => void;
+    activeChar: CharacterId;
     onStart: (chapterId: string, charId: CharacterId) => void;
     onOpenStory: (storyId: string) => void;
   },
@@ -68,8 +72,7 @@ export function WorldMapScreen(
     lang,
     profile,
     onBack,
-    selectedChar,
-    onSelectChar,
+    activeChar,
     onStart,
     onOpenStory,
     ...chrome
@@ -232,8 +235,7 @@ export function WorldMapScreen(
   }, [selected, profile.discoveredRegions, profile.seenEnemies, profile.completedChapters]);
 
   const discoveredCount = profile.discoveredRegions.length;
-  const chosenChar: CharacterId = isCharacterUnlocked(selectedChar, profile) ? selectedChar : "babaylan";
-  const unlockedHeroes = Object.values(CHARACTERS).filter((c) => isCharacterUnlocked(c.id, profile));
+  const chosenChar: CharacterId = isCharacterUnlocked(activeChar, profile) ? activeChar : "babaylan";
 
   const handleRegionClick = (id: string) => {
     if (drag.current?.moved) return;
@@ -244,41 +246,41 @@ export function WorldMapScreen(
     <MenuFrame bg="/art/maps/map-dagat.svg">
       <TopBar {...chrome} t={t} lang={lang} profile={profile} onBack={onBack} showGold />
 
-      <header className="mb-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-[#8bead8]/90">
-              <CompassIcon className="h-4 w-4" />
-              {t("mapa.eyebrow")}
-            </p>
-            <h1 className="mt-1 font-display text-3xl font-black text-[#fff3c4] sm:text-4xl">
-              {t("mapa.title")}
-            </h1>
+      {/* Slim header: title, progress, active hero (no per-game hero picker) */}
+      <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <CompassIcon className="h-5 w-5 shrink-0 text-[#8bead8]" />
+        <div className="min-w-0">
+          <h1 className="menu-title text-xl leading-none sm:text-2xl">{t("mapa.title")}</h1>
+          <p className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80 md:block">
+            {t("mapa.eyebrow")}
+          </p>
+        </div>
+        <div className="short-hide hidden min-w-[160px] max-w-[240px] flex-1 rounded-xl border border-[#8bead8]/25 bg-black/40 px-2.5 py-1 sm:block">
+          <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-[0.14em] text-[#8bead8]/85">
+            <span className="truncate">{t("mapa.exploreProgress")}</span>
+            <span className="shrink-0">
+              {discoveredCount}/{Object.keys(REGIONS).length}
+            </span>
           </div>
-          <div className="min-w-[170px] rounded-2xl border border-[#8bead8]/25 bg-black/40 px-3.5 py-2">
-            <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8bead8]/85">
-              <span>{t("mapa.exploreProgress")}</span>
-              <span>
-                {discoveredCount}/{Object.keys(REGIONS).length}
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/60">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#2f8a8a] via-[#8bead8] to-[#ffe6a3] transition-[width] duration-500"
-                style={{ width: `${(discoveredCount / Object.keys(REGIONS).length) * 100}%` }}
-              />
-            </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#2f8a8a] via-[#8bead8] to-[#ffe6a3] transition-[width] duration-500"
+              style={{ width: `${(discoveredCount / Object.keys(REGIONS).length) * 100}%` }}
+            />
           </div>
         </div>
-        <p className="mt-1.5 max-w-3xl text-sm text-[#f4ead2]/65">{t("mapa.sub")}</p>
-      </header>
+        <div className="ml-auto">
+          <ActiveHeroChip t={t} lang={lang} profile={profile} activeChar={chosenChar} compact />
+        </div>
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      {/* Body: map pane + bounded region detail pane */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-2.5">
         {/* MAP */}
-        <div className="relative min-w-0 overflow-hidden rounded-3xl border border-[#8bead8]/25 bg-[#04121a] shadow-[0_24px_70px_rgba(0,0,0,0.55)]">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(80,170,190,0.22),transparent_62%)]" />
+        <div className="pane relative flex min-h-0 min-w-0 flex-col border-[#8bead8]/25 bg-[#04121a]">
+          <div className="pointer-events-none absolute inset-0 rounded-[1.1rem] bg-[radial-gradient(circle_at_50%_35%,rgba(80,170,190,0.22),transparent_62%)]" />
           {/* compass rose */}
-          <div className="pointer-events-none absolute bottom-3 right-3 hidden h-20 w-20 opacity-45 sm:block">
+          <div className="pointer-events-none absolute bottom-9 right-3 hidden h-16 w-16 opacity-40 sm:block">
             <svg viewBox="0 0 100 100" className="h-full w-full">
               <circle cx="50" cy="50" r="44" fill="none" stroke="#8bead8" strokeWidth="1.4" strokeDasharray="3 5" />
               <circle cx="50" cy="50" r="30" fill="none" stroke="#8bead8" strokeWidth="1" />
@@ -289,13 +291,13 @@ export function WorldMapScreen(
           </div>
 
           {/* overlays */}
-          <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5">
+          <div className="absolute left-2.5 top-2.5 z-10 flex flex-col gap-1.5">
             <button
               type="button"
               data-map-control
               onClick={() => zoomAt(1.35)}
               aria-label={t("mapa.zoomIn")}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#8bead8]/35 bg-[#04100d]/85 text-lg font-bold text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8bead8]/35 bg-[#04100d]/85 text-base font-bold text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
             >
               +
             </button>
@@ -304,7 +306,7 @@ export function WorldMapScreen(
               data-map-control
               onClick={() => zoomAt(1 / 1.35)}
               aria-label={t("mapa.zoomOut")}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#8bead8]/35 bg-[#04100d]/85 text-lg font-bold text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8bead8]/35 bg-[#04100d]/85 text-base font-bold text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
             >
               −
             </button>
@@ -314,24 +316,24 @@ export function WorldMapScreen(
               onClick={() => setView({ x: 0, y: 0, w: PH_MAP_W, h: PH_MAP_H })}
               aria-label={t("mapa.reset")}
               title={t("mapa.reset")}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#8bead8]/35 bg-[#04100d]/85 text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#8bead8]/35 bg-[#04100d]/85 text-[#c9fff5] shadow-lg transition hover:border-[#8bead8]"
             >
               ⟲
             </button>
           </div>
 
-          <div className="absolute right-3 top-3 z-10 flex flex-col gap-1 rounded-xl border border-white/10 bg-[#04100d]/80 px-2.5 py-2 text-[10px] font-semibold text-[#f4ead2]/75 backdrop-blur-sm">
+          <div className="absolute right-2.5 top-2.5 z-10 flex flex-col gap-0.5 rounded-lg border border-white/10 bg-[#04100d]/80 px-2 py-1.5 text-[9px] font-semibold text-[#f4ead2]/75 backdrop-blur-sm">
             <span className="flex items-center gap-1.5">
-              <i className="inline-block h-2.5 w-2.5 rounded-sm bg-[#8bead8]" />
+              <i className="inline-block h-2 w-2 rounded-sm bg-[#8bead8]" />
               {t("mapa.discoveredLegend")}
             </span>
             <span className="flex items-center gap-1.5">
-              <i className="inline-block h-2.5 w-2.5 rounded-sm border border-white/25 bg-[#1c2c30]" />
+              <i className="inline-block h-2 w-2 rounded-sm border border-white/25 bg-[#1c2c30]" />
               {t("mapa.undiscoveredLegend")}
             </span>
           </div>
 
-          <div className="flex h-[430px] items-center justify-center sm:h-[560px] lg:h-[calc(100vh-250px)] lg:min-h-[430px]">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center">
             <svg
               ref={svgRef}
               viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
@@ -446,285 +448,284 @@ export function WorldMapScreen(
             </svg>
           </div>
 
-          <p className="border-t border-white/10 bg-[#04100d]/60 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-[#c9fff5]/60">
+          <p className="short-hide shrink-0 border-t border-white/10 bg-[#04100d]/60 px-3 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.18em] text-[#c9fff5]/60">
             {t("mapa.zoomHint")}
           </p>
         </div>
 
-        {/* SIDE PANEL */}
-        <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+        {/* SIDE PANEL — inline, internally scrollable */}
+        <div className="pane flex min-h-0 min-w-0 flex-col border-[#8bead8]/25 bg-gradient-to-b from-[#0e262c] to-[#07120f]">
           {!selected || !interesting ? (
-            <div className="rounded-3xl border border-white/10 bg-black/40 p-8 text-center backdrop-blur-sm">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#8bead8]/40 bg-[#8bead8]/10 text-[#8bead8]">
-                <MapIcon className="h-7 w-7" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#8bead8]/40 bg-[#8bead8]/10 text-[#8bead8]">
+                <MapIcon className="h-6 w-6" />
               </span>
-              <p className="mt-3 text-sm text-[#f4ead2]/70">{t("mapa.selectRegion")}</p>
+              <p className="max-w-xs text-xs leading-relaxed text-[#f4ead2]/70">
+                {t("mapa.selectRegion")}
+              </p>
+              <p className="short-hide max-w-sm text-[10px] leading-snug text-[#f4ead2]/45">
+                {t("mapa.sub")}
+              </p>
             </div>
           ) : (
-            <article className="thin-scroll overflow-hidden rounded-3xl border border-[#8bead8]/25 bg-gradient-to-b from-[#0e262c] to-[#07120f] shadow-[0_24px_70px_rgba(0,0,0,0.5)] lg:max-h-[calc(100vh-230px)] lg:overflow-y-auto">
-              <div
-                className="relative px-5 pb-4 pt-5"
-                style={{
-                  background: `linear-gradient(160deg, ${interesting.reg.color}33, transparent 70%)`,
-                }}
-              >
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em]">
-                  <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[#f4ead2]/80">
-                    {interesting.reg.islandGroup}
-                  </span>
-                  <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[#f4ead2]/80">
-                    {interesting.reg.culturalGroups.slice(0, 2).join(" · ")}
-                  </span>
-                  {interesting.discovered ? (
-                    <span className="rounded-full bg-[#2f8a62]/35 px-2.5 py-1 text-[#a9f2c8]">
-                      <CheckIcon className="mr-1 inline h-3 w-3" />
-                      {t("mapa.discoveredLegend")}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-black/50 px-2.5 py-1 text-[#f4ead2]/55">
-                      <LockIcon className="mr-1 inline h-3 w-3" />
-                      {t("mapa.undiscoveredLegend")}
-                    </span>
-                  )}
-                </div>
-                <h2 className="mt-2 font-display text-2xl font-black text-[#fff3c4] sm:text-3xl">
-                  {loc(interesting.reg.nameL, lang)}
-                </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-[#f4ead2]/75">
-                  {loc(interesting.reg.blurbL, lang)}
-                </p>
-              </div>
-
-              <div className="space-y-4 p-5 pt-2">
-                {/* Peoples */}
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/80">
-                    {t("mapa.peoples")}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {interesting.reg.culturalGroups.map((g) => (
-                      <span
-                        key={g}
-                        className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] text-[#f4ead2]/80"
-                      >
-                        {g}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {interesting.discovered ? (
-                  <>
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/80">
-                        {t("mapa.folklore")}
-                      </p>
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-[#f4ead2]/85">
-                        {loc(interesting.reg.folkloreL, lang)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/80">
-                        {t("mapa.landmarks")}
-                      </p>
-                      <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
-                        {interesting.reg.landmarks.map((lm, i) => (
-                          <div
-                            key={i}
-                            className="rounded-xl border border-white/10 bg-black/25 p-2.5"
-                          >
-                            <p className="flex items-start gap-1.5 text-xs font-bold text-[#fff3d6]">
-                              <span className="mt-0.5 text-[#ffd166]">◆</span>
-                              {loc(lm.nameL, lang)}
-                            </p>
-                            <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/65">
-                              {loc(lm.descL, lang)}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <p className="rounded-xl border border-[#8bead8]/20 bg-[#8bead8]/[0.06] px-3 py-2.5 text-xs leading-relaxed text-[#c9fff5]/80">
-                    {t("mapa.undiscoveredHint")}
-                  </p>
-                )}
-
-                {/* Discovery reward */}
+            <>
+              <div className="thin-scroll pane-scroll flex-1">
                 <div
-                  className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed ${
-                    interesting.discovered
-                      ? "border-[#7ee0a8]/30 bg-[#7ee0a8]/[0.06] text-[#a9f2c8]"
-                      : "border-[#ffd166]/25 bg-[#ffd166]/[0.06] text-[#ffe6a3]/85"
-                  }`}
+                  className="relative px-3 pb-2.5 pt-3"
+                  style={{
+                    background: `linear-gradient(160deg, ${interesting.reg.color}33, transparent 70%)`,
+                  }}
                 >
-                  <p className="text-[9px] font-bold uppercase tracking-[0.2em]">
-                    {t("result.rewards")}
-                  </p>
-                  <p className="mt-0.5">
-                    {interesting.discovered ? t("mapa.rewardClaimed") : t("mapa.rewardHint")}
+                  <div className="flex flex-wrap items-center gap-1 text-[8.5px] font-bold uppercase tracking-[0.16em]">
+                    <span className="rounded-full border border-white/15 bg-black/35 px-2 py-0.5 text-[#f4ead2]/80">
+                      {interesting.reg.islandGroup}
+                    </span>
+                    <span className="rounded-full border border-white/15 bg-black/35 px-2 py-0.5 text-[#f4ead2]/80">
+                      {interesting.reg.culturalGroups.slice(0, 2).join(" · ")}
+                    </span>
+                    {interesting.discovered ? (
+                      <span className="rounded-full bg-[#2f8a62]/35 px-2 py-0.5 text-[#a9f2c8]">
+                        <CheckIcon className="mr-1 inline h-2.5 w-2.5" />
+                        {t("mapa.discoveredLegend")}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-black/50 px-2 py-0.5 text-[#f4ead2]/55">
+                        <LockIcon className="mr-1 inline h-2.5 w-2.5" />
+                        {t("mapa.undiscoveredLegend")}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-1.5 font-display text-xl font-black leading-tight text-[#fff3c4] sm:text-2xl">
+                    {loc(interesting.reg.nameL, lang)}
+                  </h2>
+                  <p className="mt-0.5 text-[11.5px] leading-snug text-[#f4ead2]/75">
+                    {loc(interesting.reg.blurbL, lang)}
                   </p>
                 </div>
 
-                {/* Creatures */}
-                <div>
-                  <div className="flex items-end justify-between gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/80">
-                      {t("mapa.creatures")}
+                <div className="space-y-2.5 p-3 pt-1">
+                  {/* Peoples */}
+                  <div>
+                    <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80">
+                      {t("mapa.peoples")}
                     </p>
-                    <span className="text-[10px] font-semibold text-[#f4ead2]/50">
-                      {t("mapa.creaturesSeen", {
-                        seen: interesting.seenCount,
-                        total: interesting.creatures.length,
-                      })}
-                    </span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {interesting.reg.culturalGroups.map((g) => (
+                        <span
+                          key={g}
+                          className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[10px] text-[#f4ead2]/80"
+                        >
+                          {g}
+                        </span>
+                      ))}
+                    </div>
                   </div>
+
                   {interesting.discovered ? (
-                    <div className="thin-scroll mt-1.5 flex max-h-44 flex-wrap gap-1.5 overflow-y-auto pr-1">
-                      {interesting.creatures.map((id) => {
-                        const seen = profile.seenEnemies.includes(id);
-                        if (!seen) {
+                    <>
+                      <div>
+                        <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80">
+                          {t("mapa.folklore")}
+                        </p>
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#f4ead2]/85">
+                          {loc(interesting.reg.folkloreL, lang)}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80">
+                          {t("mapa.landmarks")}
+                        </p>
+                        <div className="mt-1 grid gap-1 sm:grid-cols-2">
+                          {interesting.reg.landmarks.map((lm, i) => (
+                            <div
+                              key={i}
+                              className="rounded-lg border border-white/10 bg-black/25 p-1.5"
+                            >
+                              <p className="flex items-start gap-1 text-[10.5px] font-bold leading-tight text-[#fff3d6]">
+                                <span className="mt-px text-[#ffd166]">◆</span>
+                                {loc(lm.nameL, lang)}
+                              </p>
+                              <p className="mt-0.5 text-[9.5px] leading-snug text-[#f4ead2]/65">
+                                {loc(lm.descL, lang)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="rounded-lg border border-[#8bead8]/20 bg-[#8bead8]/[0.06] px-2.5 py-2 text-[11px] leading-snug text-[#c9fff5]/80">
+                      {t("mapa.undiscoveredHint")}
+                    </p>
+                  )}
+
+                  {/* Discovery reward */}
+                  <div
+                    className={`rounded-lg border px-2.5 py-1.5 text-[10.5px] leading-snug ${
+                      interesting.discovered
+                        ? "border-[#7ee0a8]/30 bg-[#7ee0a8]/[0.06] text-[#a9f2c8]"
+                        : "border-[#ffd166]/25 bg-[#ffd166]/[0.06] text-[#ffe6a3]/85"
+                    }`}
+                  >
+                    <p className="text-[8.5px] font-bold uppercase tracking-[0.18em]">
+                      {t("result.rewards")}
+                    </p>
+                    <p className="mt-0.5">
+                      {interesting.discovered ? t("mapa.rewardClaimed") : t("mapa.rewardHint")}
+                    </p>
+                  </div>
+
+                  {/* Creatures */}
+                  <div>
+                    <div className="flex items-end justify-between gap-2">
+                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80">
+                        {t("mapa.creatures")}
+                      </p>
+                      <span className="text-[9.5px] font-semibold text-[#f4ead2]/50">
+                        {t("mapa.creaturesSeen", {
+                          seen: interesting.seenCount,
+                          total: interesting.creatures.length,
+                        })}
+                      </span>
+                    </div>
+                    {interesting.discovered ? (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {interesting.creatures.map((id) => {
+                          const seen = profile.seenEnemies.includes(id);
+                          if (!seen) {
+                            return (
+                              <span
+                                key={id}
+                                className="rounded-full border border-white/5 bg-black/25 px-2 py-0.5 text-[10px] italic text-[#f4ead2]/35"
+                              >
+                                {t("mapa.unknownCreature")}
+                              </span>
+                            );
+                          }
+                          const e = ENEMIES[id];
                           return (
                             <span
                               key={id}
-                              className="rounded-full border border-white/5 bg-black/25 px-2.5 py-1 text-[11px] italic text-[#f4ead2]/35"
+                              className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                                e.boss
+                                  ? "border-[#ff8a3d]/45 bg-[#ff8a3d]/10 text-[#ffd9a8]"
+                                  : "border-white/10 bg-black/30 text-[#f4ead2]/80"
+                              }`}
                             >
-                              {t("mapa.unknownCreature")}
+                              {e.boss ? "★ " : ""}
+                              {enemyName(id, lang)}
                             </span>
                           );
-                        }
-                        const e = ENEMIES[id];
+                        })}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[10px] italic text-[#f4ead2]/40">
+                        {interesting.creatures.length} {t("mapa.creatures")} · {t("mapa.undiscoveredLegend")}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Stories */}
+                  <div>
+                    <div className="flex items-end justify-between gap-2">
+                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/80">
+                        {t("mapa.stories")}
+                      </p>
+                      <span className="text-[9.5px] font-semibold text-[#ffe6a3]">
+                        {t("mapa.storiesDone", {
+                          done: interesting.doneCount,
+                          total: interesting.stories.length,
+                        })}
+                      </span>
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      {interesting.stories.map((s) => {
+                        const ch = getChapterDef(s.id);
+                        const unlocked = isChapterUnlocked(s.id, profile);
+                        const done = profile.completedChapters.includes(s.id);
                         return (
-                          <span
-                            key={id}
-                            className={`rounded-full border px-2.5 py-1 text-[11px] ${
-                              e.boss
-                                ? "border-[#ff8a3d]/45 bg-[#ff8a3d]/10 text-[#ffd9a8]"
-                                : "border-white/10 bg-black/30 text-[#f4ead2]/80"
+                          <div
+                            key={s.id}
+                            className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ${
+                              done
+                                ? "border-[#2f8a62]/40 bg-[#2f8a62]/[0.08]"
+                                : unlocked
+                                  ? "border-white/10 bg-black/30"
+                                  : "border-white/5 bg-black/20 opacity-70"
                             }`}
                           >
-                            {e.boss ? "★ " : ""}
-                            {enemyName(id, lang)}
-                          </span>
+                            <button
+                              type="button"
+                              onClick={() => onOpenStory(s.id)}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <p className="truncate text-[11.5px] font-bold text-[#fff3d6]">
+                                #{s.index} · {loc(s.titleL, lang)}
+                              </p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[9px] text-[#f4ead2]/55">
+                                <span>{loc(ACT_TITLES[s.act], lang)}</span>
+                                <span className="text-[#ffd166]">{STAR(s.difficulty)}</span>
+                                <span className="truncate">
+                                  {t("alamat.boss")}: {enemyName(s.bossId, lang)}
+                                </span>
+                              </p>
+                            </button>
+                            {done ? (
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#2f8a62]/40 text-[#a9f2c8]">
+                                <CheckIcon className="h-3 w-3" />
+                              </span>
+                            ) : unlocked ? (
+                              <button
+                                type="button"
+                                onClick={() => onStart(s.id, chosenChar)}
+                                className="flex shrink-0 items-center gap-1 rounded-full border border-[#f2c14e]/50 bg-[#f2c14e]/15 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-[#ffe6a3] transition hover:bg-[#f2c14e] hover:text-[#1a0e03]"
+                                title={ch?.objectiveL ? loc(ch.objectiveL, lang) : undefined}
+                              >
+                                <SwordsIcon className="h-2.5 w-2.5" />
+                                {t("mapa.play")}
+                              </button>
+                            ) : (
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#f4ead2]/45">
+                                <LockIcon className="h-3 w-3" />
+                              </span>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
-                  ) : (
-                    <p className="mt-1.5 text-[11px] italic text-[#f4ead2]/40">
-                      {interesting.creatures.length} {t("mapa.creatures")} · {t("mapa.undiscoveredLegend")}
-                    </p>
-                  )}
-                </div>
-
-                {/* Hero quick pick */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
-                  <label className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/60">
-                    {t("mapa.hero")}
-                    <select
-                      value={chosenChar}
-                      onChange={(e) => onSelectChar(e.target.value)}
-                      className="ml-2 rounded-lg border border-white/15 bg-[#04100d] px-2 py-1 text-xs font-semibold normal-case tracking-normal text-[#fff3d6] outline-none focus:border-[#f2c14e]"
+                    <button
+                      type="button"
+                      onClick={() => onOpenStory(interesting.stories[0]?.id ?? "s001")}
+                      className="mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#8bead8] hover:underline"
                     >
-                      {unlockedHeroes.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {loc(c.nameL, lang)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <span className="text-[11px] font-semibold text-[#ffe6a3]">
-                    {t("mapa.storiesDone", {
-                      done: interesting.doneCount,
-                      total: interesting.stories.length,
-                    })}
-                  </span>
-                </div>
-
-                {/* Stories */}
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#8bead8]/80">
-                    {t("mapa.stories")}
-                  </p>
-                  <div className="mt-1.5 space-y-1.5">
-                    {interesting.stories.map((s) => {
-                      const ch = getChapterDef(s.id);
-                      const unlocked = isChapterUnlocked(s.id, profile);
-                      const done = profile.completedChapters.includes(s.id);
-                      return (
-                        <div
-                          key={s.id}
-                          className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
-                            done
-                              ? "border-[#2f8a62]/40 bg-[#2f8a62]/[0.08]"
-                              : unlocked
-                                ? "border-white/10 bg-black/30"
-                                : "border-white/5 bg-black/20 opacity-70"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onOpenStory(s.id)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <p className="truncate text-[13px] font-bold text-[#fff3d6]">
-                              #{s.index} · {loc(s.titleL, lang)}
-                            </p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-[#f4ead2]/55">
-                              <span>{loc(ACT_TITLES[s.act], lang)}</span>
-                              <span className="text-[#ffd166]">{STAR(s.difficulty)}</span>
-                              <span>
-                                {t("alamat.boss")}: {enemyName(s.bossId, lang)}
-                              </span>
-                            </p>
-                          </button>
-                          {done ? (
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2f8a62]/40 text-[#a9f2c8]">
-                              <CheckIcon className="h-3.5 w-3.5" />
-                            </span>
-                          ) : unlocked ? (
-                            <button
-                              type="button"
-                              onClick={() => onStart(s.id, chosenChar)}
-                              className="flex shrink-0 items-center gap-1 rounded-full border border-[#f2c14e]/50 bg-[#f2c14e]/15 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ffe6a3] transition hover:bg-[#f2c14e] hover:text-[#1a0e03]"
-                              title={ch?.objectiveL ? loc(ch.objectiveL, lang) : undefined}
-                            >
-                              <SwordsIcon className="h-3 w-3" />
-                              {t("mapa.play")}
-                            </button>
-                          ) : (
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#f4ead2]/45">
-                              <LockIcon className="h-3.5 w-3.5" />
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
+                      {t("title.story")} · {t("mapa.stories")}
+                      <ArrowRightIcon className="h-3 w-3" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenStory(interesting.stories[0]?.id ?? "s001")}
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8bead8] hover:underline"
-                  >
-                    {t("title.story")} · {t("mapa.stories")}
-                    <ArrowRightIcon className="h-3.5 w-3.5" />
-                  </button>
-                </div>
 
-                {/* Sources */}
-                <details className="rounded-xl border border-white/10 bg-black/25 p-2.5">
-                  <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-[0.22em] text-[#8bead8]/75">
-                    {t("mapa.sources")}
-                  </summary>
-                  <ul className="mt-1.5 space-y-1 text-[11px] leading-snug text-[#f4ead2]/60">
-                    {interesting.reg.sources.map((src, i) => (
-                      <li key={i}>• {src}</li>
-                    ))}
-                  </ul>
-                </details>
+                  {/* Sources */}
+                  <details className="rounded-lg border border-white/10 bg-black/25 p-2">
+                    <summary className="cursor-pointer text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#8bead8]/75">
+                      {t("mapa.sources")}
+                    </summary>
+                    <ul className="mt-1 space-y-0.5 text-[10px] leading-snug text-[#f4ead2]/60">
+                      {interesting.reg.sources.map((src, i) => (
+                        <li key={i}>• {src}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
               </div>
-            </article>
+              <div className="flex shrink-0 items-center gap-1.5 border-t border-[#8bead8]/15 bg-black/40 px-2.5 py-1.5 text-[10px] text-[#f4ead2]/60">
+                <SwordsIcon className="h-3 w-3 shrink-0 text-[#f2c14e]/70" />
+                <span className="truncate">
+                  {t("hero.activeNamed", {
+                    name: loc((CHARACTERS[chosenChar] ?? CHARACTERS["babaylan"]).nameL, lang),
+                  })}
+                </span>
+              </div>
+            </>
           )}
         </div>
       </div>

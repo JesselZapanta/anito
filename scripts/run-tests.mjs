@@ -270,25 +270,39 @@ store.set(
 );
 const migrated = p.getProfile();
 check(migrated.version === 4, "migrated profile is version 4");
-check(migrated.playerName === "Test Name", "player name sanitized", migrated.playerName);
-check(migrated.language === "tl", "language kept");
-check(migrated.gold === 500, "gold kept");
-check(migrated.ownedItems.length === 3, "owned items kept");
-check(migrated.loadout.talisman === "anting", "loadout auto-fills talisman", migrated.loadout);
-check(migrated.loadout.charm === "salakot", "loadout auto-fills charm (first charm wins)", migrated.loadout);
-check(migrated.itemLevels.anting === 1, "item levels initialized");
-check(migrated.weaponMastery.sibat === 1, "weapon mastery initialized");
-check(migrated.completedChapters.join(",") === "ch1,ch2", "completed chapters kept", migrated.completedChapters);
-check(migrated.unlockedCharacters.includes("bagani") && migrated.unlockedCharacters.includes("albularyo"), "unlocked characters kept");
-check(migrated.heroLevels.babaylan === 4 && migrated.heroLevels.bagani === 2, "hero levels kept");
-check(migrated.equipped.babaylan?.weapon === "g3", "equipped gear kept");
-check(migrated.stats.bestEndlessTime === 200, "endless best derived from legacy bestTimes", migrated.stats);
-check(migrated.seenEnemies.length === 0 && migrated.discoveredRegions.length === 0, "exploration fresh on migration");
-check(p.isChapterUnlocked("s001", migrated) === true, "s001 unlocked by default");
-check(p.isChapterUnlocked("s002", migrated) === false, "s002 locked before s001");
-check(p.isChapterUnlocked("ch3", migrated) === true, "ch3 unlocked after ch2");
-check(p.isMapUnlocked("gubat", migrated) === true && p.isMapUnlocked("dagat", migrated) === true, "maps unlocked from completed chapters");
-check(p.isMapUnlocked("bundok", migrated) === false, "bundok locked before ch3");
+check(migrated.activeCharacter === "babaylan", "legacy saves default the active hero to babaylan", migrated.activeCharacter);
+check(p.setActiveCharacter("bagani") === true, "setActiveCharacter accepts an unlocked hero");
+check(p.getProfile().activeCharacter === "bagani", "active hero updated in memory");
+reloadProfile();
+check(p.getProfile().activeCharacter === "bagani", "active hero persists across reloads", p.getProfile().activeCharacter);
+check(p.setActiveCharacter("sultan") === false, "setActiveCharacter rejects a locked hero");
+check(p.getProfile().activeCharacter === "bagani", "rejected change keeps the previous active hero");
+store.set("anito-profile-v2", JSON.stringify({ ...migrated, activeCharacter: "sultan" }));
+reloadProfile();
+check(p.getProfile().activeCharacter === "babaylan", "stored locked/invalid active hero falls back to babaylan", p.getProfile().activeCharacter);
+// restore the migrated save for the following assertions
+store.set("anito-profile-v2", JSON.stringify({ ...migrated, activeCharacter: "bagani" }));
+reloadProfile();
+const migrated2 = p.getProfile();
+check(migrated2.playerName === "Test Name", "player name sanitized", migrated2.playerName);
+check(migrated2.language === "tl", "language kept");
+check(migrated2.gold === 500, "gold kept");
+check(migrated2.ownedItems.length === 3, "owned items kept");
+check(migrated2.loadout.talisman === "anting", "loadout auto-fills talisman", migrated2.loadout);
+check(migrated2.loadout.charm === "salakot", "loadout auto-fills charm (first charm wins)", migrated2.loadout);
+check(migrated2.itemLevels.anting === 1, "item levels initialized");
+check(migrated2.weaponMastery.sibat === 1, "weapon mastery initialized");
+check(migrated2.completedChapters.join(",") === "ch1,ch2", "completed chapters kept", migrated2.completedChapters);
+check(migrated2.unlockedCharacters.includes("bagani") && migrated2.unlockedCharacters.includes("albularyo"), "unlocked characters kept");
+check(migrated2.heroLevels.babaylan === 4 && migrated2.heroLevels.bagani === 2, "hero levels kept");
+check(migrated2.equipped.babaylan?.weapon === "g3", "equipped gear kept");
+check(migrated2.stats.bestEndlessTime === 200, "endless best derived from legacy bestTimes", migrated2.stats);
+check(migrated2.seenEnemies.length === 0 && migrated2.discoveredRegions.length === 0, "exploration fresh on migration");
+check(p.isChapterUnlocked("s001", migrated2) === true, "s001 unlocked by default");
+check(p.isChapterUnlocked("s002", migrated2) === false, "s002 locked before s001");
+check(p.isChapterUnlocked("ch3", migrated2) === true, "ch3 unlocked after ch2");
+check(p.isMapUnlocked("gubat", migrated2) === true && p.isMapUnlocked("dagat", migrated2) === true, "maps unlocked from completed chapters");
+check(p.isMapUnlocked("bundok", migrated2) === false, "bundok locked before ch3");
 
 /* ------------------------------------------------------------------ */
 /*  3. Shop, loadout, upgrades, sets                                   */

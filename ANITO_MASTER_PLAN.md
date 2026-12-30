@@ -190,9 +190,10 @@ Filipino folklore survival game:
 | `npx tsc --noEmit` | PASS (0 errors) |
 | `npm run lint` | PASS (0 errors, 0 warnings) |
 | `npm run build` | PASS — Next.js 16.5.3 compiled, TypeScript OK, static `/` generated |
-| `npm test` (`scripts/run-tests.mjs`) | **576 passed · 0 failed** — content integrity (counts, uniqueness, classes, regions coverage, sets equippable, 108 story validity, assets exist, map shapes), profile v3→v4 migration, shop/loadout/upgrade/set/mastery/forge flows, simulated 108-tale campaign (all heroes/items/regions/achievements unlocked), unlock chain rules, ch1 first-clear/replay rewards, endless stats/achievements |
-| Browser QA (in-app browser) — desktop 1009×880 | Title 7 plaques, Alamat list, Codex bestiary/achievements, gameplay start/level-up cards, HUD |
+| `npm test` (`scripts/run-tests.mjs`) | **583 passed · 0 failed** — content integrity (counts, uniqueness, classes, regions coverage, sets equippable, 108 story validity, assets exist, map shapes), profile v3→v4 migration, active-hero persistence/validation, shop/loadout/upgrade/set/mastery/forge flows, simulated 108-tale campaign (all heroes/items/regions/achievements unlocked), unlock chain rules, ch1 first-clear/replay rewards, endless stats/achievements |
+| Browser QA (in-app browser) — desktop 1009×880 | Title (7 plaques + Active Hero widget, cycling + persistence), Character Hall (roster activation, persisted), Codex (inline detail, 0 dialogs), Shop tabs, gameplay start/level-up cards, HUD |
 | Browser QA — mobile 369×521 | Title, Alamat, Mapa (labels readable, region selection, progress 1/17 after victory), Endless, Story, Character Hall, Shop equip (profile updated), gameplay with touch-sized DODGE/ACTIVE/ULTIMATE buttons, pause/resume, subtitle |
+| Browser QA — full-screen menu redesign (this session) | Desktop 1009×880 + title fits at 1280×720/1366×768/1920×1080; phone-landscape iframes 844×390 and 667×375: every menu (Title, Story, Mapa, Endless, Shop, Characters, Codex) has 0 page scroll and 0 horizontal overflow with bounded inner panes; portrait 390×844 shows rotate overlay; 58 item + 19 hero SVGs visually checked on a contact sheet for uniqueness |
 | Browser E2E run s001 (strong test profile, mobile viewport) | 00:00→01:23, level-ups picked, active/dodge/ultimate used, boss Amomongo spawned & defeated, victory overlay with outro, +398 gold, FIRST CLEAR, Region discovered: Ilocos Region (+25 gold), 8 new bestiary entries, 11 achievements (+1830 gold), next tale unlocked; localStorage v4 persisted (s001 complete, region1 discovered, 8 seen, stats) |
 | Browser E2E run s001 (fresh profile, 1009×880) | Defeat at 00:55 with new weapons (Kris, Kampilan, Yelong Bundok), result overlay + rewards (+150g, 4 new bestiary entries, 1 achievement), best time saved |
 | Browser console errors during QA | 0 |
@@ -260,3 +261,15 @@ Filipino folklore survival game:
   (112 total, shared filters/search/detail panel). Title has 6 plaques (keys
   1–6), Story plaque shows next unfinished chapter/tale. Map "open stories" now
   routes to Story Mode. Verified with tsc, lint, tests, build and browser QA.
+- **2026-12-30 — Follow-up 2 (full-screen redesign)**: menus now fill the
+  landscape viewport with zero page scroll — `MenuFrame`/`TopBar` shell, inline
+  master–detail panes for Story, Mapa, Endless, Tindahan, Character Hall and
+  Codex (modal removed), no infinite scroll, click-to-describe everywhere.
+  Persisted active hero (`activeCharacter`) on the title screen with inline
+  cycling and Character Hall activation; per-game hero pickers removed from
+  Story/Mapa/Endless. Landscape-phone title grid + short-height compaction +
+  portrait rotate overlay. Rewrote both art generators: 58 unique item glyphs
+  and 19 unique hero scenes (contact-sheet verified). Added active-hero tests
+  (583 passing), rebuilt, re-ran `tsc`/lint/build and browser QA at desktop
+  1009×880, 1280×720, 1366×768, 1920×1080 and landscape-phone sizes 844×390 /
+  667×375 plus portrait 390×844.
