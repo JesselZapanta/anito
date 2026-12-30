@@ -1098,6 +1098,14 @@ button {
   --accent: #ff9c78;
   --accent-glow: rgba(255, 156, 120, 0.55);
 }
+.plaque-slot[data-mode="alamat"] {
+  --accent: #ffd98a;
+  --accent-glow: rgba(255, 217, 138, 0.55);
+}
+.plaque-slot[data-mode="mapa"] {
+  --accent: #8bead8;
+  --accent-glow: rgba(139, 234, 216, 0.55);
+}
 .plaque-slot-primary {
   --accent: #ffd166;
   --accent-glow: rgba(255, 209, 102, 0.55);
@@ -1190,6 +1198,12 @@ button {
 }
 .plaque-slot[data-mode="codex"] .plaque-art-img {
   object-position: 50% 26%;
+}
+.plaque-slot[data-mode="alamat"] .plaque-art-img {
+  object-position: 50% 42%;
+}
+.plaque-slot[data-mode="mapa"] .plaque-art-img {
+  object-position: 50% 40%;
 }
 .plaque-slot-primary .plaque-art {
   left: auto;
@@ -1654,19 +1668,22 @@ button {
     text-align: left;
   }
 
-  /* dock: horizontal command bar */
+  /* dock: 4-column command bar — the gilded Story plaque spans two rows on the left */
   .title-cmdbar {
-    grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
+    grid-template-columns: 1.55fr repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
     gap: 10px;
   }
   .plaque-slot-primary {
-    grid-column: auto;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-height: 206px;
   }
   .plaque {
     height: 98px;
   }
-  .plaque-primary {
-    height: 108px;
+  .plaque-slot-primary .plaque-primary {
+    height: 100%;
   }
   .plaque-label {
     font-size: clamp(1.2rem, 1.75vw, 1.45rem);

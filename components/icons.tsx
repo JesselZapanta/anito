@@ -179,6 +179,86 @@ export function UpgradeIcon({
           <path d="M18.5 3v6M15.5 6h6" strokeWidth={2.2} />
         </Svg>
       );
+    case "kampilan":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <path d="M4 20l5-5" />
+          <path
+            d="M8 14c2.5-1 4.5-3 6-6 1.2-2.4 3.5-4.5 7-6-1 4-3 7-6 9-2 1.5-4.3 2.5-6 3z"
+            fill="currentColor"
+            stroke="none"
+          />
+          <path d="M6.5 15.5l2.5 2.5" strokeWidth={1.6} />
+          <circle cx="4.5" cy="19.5" r="1.3" fill="currentColor" stroke="none" />
+        </Svg>
+      );
+    case "pana":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <path d="M3 21L17 7" />
+          <path d="M13 3l8 0 0 8" />
+          <path d="M13 11l8-8" />
+          <path d="M3 21l4.5-1.5M3 21l1.5-4.5" strokeWidth={1.5} opacity={0.75} />
+        </Svg>
+      );
+    case "kris":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <path d="M3 19c4-1 5-5 9-4s4-4 9-6" />
+          <path
+            d="M13 10c2 3 5 2 8-1-3 0-5 0-8 1z"
+            fill="currentColor"
+            stroke="none"
+          />
+          <path d="M2 21l3-2" strokeWidth={2.4} />
+          <path d="M5 17l2.5 2.5" strokeWidth={1.5} opacity={0.8} />
+        </Svg>
+      );
+    case "batingaw":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <path d="M5 17c1.5-1.2 2-3 2.2-5.2C7.5 8 9.3 5.5 12 4.5c2.7 1 4.5 3.5 4.8 7.3.2 2.2.7 4 2.2 5.2z" />
+          <path d="M4 17h16" />
+          <path d="M10 20a2 2 0 0 0 4 0" />
+          <path d="M12 2v2.5" strokeWidth={2.2} />
+        </Svg>
+      );
+    case "yelo":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17" />
+          <path d="M9 4l3 2.4L15 4M9 20l3-2.4 3 2.4" strokeWidth={1.6} />
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+        </Svg>
+      );
+    case "kritiko":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <circle cx="12" cy="12" r="7.5" />
+          <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+          <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" strokeWidth={2.2} />
+        </Svg>
+      );
+    case "sipsip":
+      return (
+        <Svg className={className}>
+          <path
+            d="M12 2.5c3.6 4.5 6.5 7.8 6.5 11.5a6.5 6.5 0 0 1-13 0c0-3.7 2.9-7 6.5-11.5z"
+            fill="currentColor"
+            stroke="none"
+          />
+          <path d="M9 14.5a3 3 0 0 0 3 3" stroke="#1c1208" strokeWidth={1.8} />
+        </Svg>
+      );
+    case "lawak":
+      return (
+        <Svg className={className} strokeWidth={2}>
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="10" strokeDasharray="4 3" opacity={0.85} />
+          <path d="M12 2v3M22 12h-3M12 22v-3M2 12h3" strokeWidth={1.6} />
+        </Svg>
+      );
   }
 }
 
@@ -362,6 +442,59 @@ export function BagIcon(props: IconProps) {
     <Svg {...props}>
       <path d="M5.5 9.5h13l-1.2 10.2H6.7z" />
       <path d="M8.6 9.5V8a3.4 3.4 0 0 1 6.8 0v1.5" />
+    </Svg>
+  );
+}
+
+export function MapIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" />
+      <path d="M9 4v13.5M15 6.5V20" />
+    </Svg>
+  );
+}
+
+export function TrophyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+      <path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" />
+      <path d="M12 14v3M8.5 20h7M10 17h4l.8 3H9.2z" />
+    </Svg>
+  );
+}
+
+export function BoltIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M13 2L5 13h5.5L9 22l9-12h-5.5z" />
+    </Svg>
+  );
+}
+
+export function ShieldIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 2.8l7.5 2.9v5.8c0 4.7-3.1 7.9-7.5 9.7-4.4-1.8-7.5-5-7.5-9.7V5.7z" />
+      <path d="M8.8 12l2.3 2.3 4.3-4.6" />
+    </Svg>
+  );
+}
+
+export function HeartIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 20.5S3.5 15.4 3.5 9.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8.5 2.4c0 6-8.5 11.1-8.5 11.1z" />
+    </Svg>
+  );
+}
+
+export function CompassIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5z" />
     </Svg>
   );
 }

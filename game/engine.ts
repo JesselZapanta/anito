@@ -2,13 +2,13 @@ import { Sfx, type SoundName } from "./audio";
 import type { MusicScene } from "./music";
 import {
   BOSS_DOWN,
-  BOSS_INTROS,
   BOSS_VOICE,
-  CHAPTERS,
   CHARACTERS,
   ENEMIES,
+  ENDLESS_BOSSES,
   HERO_VOICE,
   INTRO_BANNER,
+  ITEMS,
   MAPS,
   PASSIVES,
   PASSIVE_ORDER,
@@ -17,6 +17,10 @@ import {
   WEAPONS,
   WEAPON_ORDER,
   WORLD,
+  bossDeathLine,
+  bossIntroFor,
+  enemyName,
+  getChapterDef,
   isBossEnemy,
   loc,
   xpForLevel,
@@ -43,6 +47,12 @@ import type {
   WeaponId,
   WeaponLevelStats,
 } from "./types";
+import type {
+  ActiveSkillKind,
+  EnemyArch,
+  EnemyVisual,
+  UltimateSkillKind,
+} from "./data/types";
 
 /* ------------------------------------------------------------------ */
 /*  HELPERS                                                            */
@@ -52,6 +62,16 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+/** Stable positive 32-bit hash for content ids. */
+function hashId(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 
 function rr(
   ctx: CanvasRenderingContext2D,
@@ -79,29 +99,246 @@ function rgba(hex: string, a: number): string {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-const MAX_ENEMIES = 220;
+const MAX_ENEMIES = 200;
 const MAX_PARTICLES = 700;
 const MAX_TEXTS = 90;
 const ENDLESS_CYCLE = 140;
 
+// Voiced bosses (recorded MP3s). Other bosses use subtitles + synthesized vocals.
+const VOICED_BOSSES = new Set(["kapre", "haring_tikbalang"]);
+// Legacy heroes that have bespoke hand-drawn bodies (babaylan is drawn separately).
+const LEGACY_HERO_DRAW = new Set(["bagani", "albularyo", "mandaragat", "paraluman"]);
+
 // Measured neural clip lengths (seconds) so following lines never cut a clip off.
-const BOSS_TAUNT_SECONDS: Record<BossId, Record<Language, number>> = {
+const BOSS_TAUNT_SECONDS: Record<string, Record<Language, number>> = {
   kapre: { en: 2.9, tl: 4.3 },
   haring_tikbalang: { en: 4.6, tl: 5.3 },
 };
-const BOSS_DEATH_SECONDS: Record<BossId, Record<Language, number>> = {
+const BOSS_DEATH_SECONDS: Record<string, Record<Language, number>> = {
   kapre: { en: 4.2, tl: 4.9 },
   haring_tikbalang: { en: 4.0, tl: 3.9 },
 };
 const VICTORY_BEAT_SECONDS = 2.1;
 
-// Distinct signature-cast flourish per hero.
+const DODGE_COST = 28;
+const DODGE_IFRAMES = 0.38;
+const DODGE_TIME = 0.17;
+const DODGE_SPEED = 860;
+
+// Distinct signature-cast flourish per hero (heroes without a bespoke cue fall back to "cast").
 const CAST_SFX: Record<CharacterId, SoundName> = {
   babaylan: "castBabaylan",
   bagani: "castBagani",
   albularyo: "castAlbularyo",
   mandaragat: "castMandaragat",
   paraluman: "castParaluman",
+};
+
+function castSfxFor(id: CharacterId): SoundName {
+  return CAST_SFX[id] ?? "cast";
+}
+
+function mapMusicScene(mapId: MapId): "baryo" | "gubat" {
+  if (mapId === "baryo" || mapId === "dagat" || mapId === "lungsod") return "baryo";
+  return "gubat";
+}
+
+/* ------------------------------------------------------------------ */
+/*  THEME BACKGROUND PALETTES                                          */
+/* ------------------------------------------------------------------ */
+
+interface ThemePalette {
+  g0: string;
+  g1: string;
+  g2: string;
+  g3: string;
+  blotches: string[];
+  clear0: string;
+  clear1: string;
+  clear2: string;
+  patch: string;
+  grassA: string;
+  grassB: string;
+  pebbleA: string;
+  pebbleB: string;
+  mandala: string;
+  outside: string;
+  fence: string;
+  fenceHi: string;
+  post: string;
+  postHi: string;
+  inner: string;
+}
+
+const THEME_PALETTES: Record<MapId, ThemePalette> = {
+  gubat: {
+    g0: "#173a45",
+    g1: "#0c2730",
+    g2: "#071a1f",
+    g3: "#030c10",
+    blotches: [
+      "rgba(22,72,84,0.2)",
+      "rgba(8,34,42,0.3)",
+      "rgba(46,92,66,0.12)",
+      "rgba(58,38,96,0.16)",
+      "rgba(18,58,54,0.14)",
+    ],
+    clear0: "rgba(40,92,78,0.42)",
+    clear1: "rgba(22,58,52,0.18)",
+    clear2: "rgba(22,58,52,0)",
+    patch: "rgba(3,12,13,0.28)",
+    grassA: "rgba(62,150,124,0.45)",
+    grassB: "rgba(26,92,82,0.5)",
+    pebbleA: "rgba(86,120,116,0.45)",
+    pebbleB: "rgba(40,66,72,0.55)",
+    mandala: "rgba(143,242,224,0.08)",
+    outside: "rgba(1,7,9,0.82)",
+    fence: "#1b3a33",
+    fenceHi: "rgba(110,190,170,0.3)",
+    post: "#25473f",
+    postHi: "rgba(150,220,200,0.32)",
+    inner: "rgba(143,242,224,0.10)",
+  },
+  baryo: {
+    g0: "#12352a",
+    g1: "#0c261f",
+    g2: "#081b17",
+    g3: "#05110f",
+    blotches: [
+      "rgba(36,88,62,0.16)",
+      "rgba(10,42,34,0.28)",
+      "rgba(58,92,50,0.10)",
+      "rgba(22,62,74,0.16)",
+      "rgba(76,64,38,0.10)",
+    ],
+    clear0: "rgba(64,52,34,0.45)",
+    clear1: "rgba(42,38,26,0.18)",
+    clear2: "rgba(42,38,26,0)",
+    patch: "rgba(8,16,14,0.22)",
+    grassA: "rgba(44,104,72,0.5)",
+    grassB: "rgba(26,74,58,0.55)",
+    pebbleA: "rgba(64,78,72,0.5)",
+    pebbleB: "rgba(40,52,48,0.6)",
+    mandala: "rgba(242,193,78,0.08)",
+    outside: "rgba(2,8,7,0.8)",
+    fence: "#1f2e1f",
+    fenceHi: "rgba(120,150,96,0.32)",
+    post: "#2c3f29",
+    postHi: "rgba(160,190,130,0.35)",
+    inner: "rgba(242,193,78,0.10)",
+  },
+  dagat: {
+    g0: "#0f3c4a",
+    g1: "#0a2c3c",
+    g2: "#061d2b",
+    g3: "#03111b",
+    blotches: [
+      "rgba(30,100,120,0.2)",
+      "rgba(6,34,52,0.3)",
+      "rgba(70,150,160,0.1)",
+      "rgba(140,190,210,0.07)",
+      "rgba(30,80,90,0.14)",
+    ],
+    clear0: "rgba(110,150,120,0.28)",
+    clear1: "rgba(60,110,100,0.13)",
+    clear2: "rgba(60,110,100,0)",
+    patch: "rgba(2,16,24,0.28)",
+    grassA: "rgba(86,170,170,0.32)",
+    grassB: "rgba(40,120,130,0.38)",
+    pebbleA: "rgba(150,180,180,0.4)",
+    pebbleB: "rgba(60,90,100,0.55)",
+    mandala: "rgba(160,235,255,0.09)",
+    outside: "rgba(1,8,12,0.82)",
+    fence: "#16323c",
+    fenceHi: "rgba(140,210,230,0.28)",
+    post: "#1f4450",
+    postHi: "rgba(170,230,245,0.3)",
+    inner: "rgba(160,235,255,0.10)",
+  },
+  bundok: {
+    g0: "#20361f",
+    g1: "#162815",
+    g2: "#0c1b0e",
+    g3: "#060f07",
+    blotches: [
+      "rgba(86,120,60,0.18)",
+      "rgba(20,50,30,0.3)",
+      "rgba(110,140,80,0.1)",
+      "rgba(60,80,40,0.16)",
+      "rgba(90,110,70,0.1)",
+    ],
+    clear0: "rgba(120,104,60,0.34)",
+    clear1: "rgba(76,70,42,0.15)",
+    clear2: "rgba(76,70,42,0)",
+    patch: "rgba(6,14,8,0.24)",
+    grassA: "rgba(120,160,80,0.42)",
+    grassB: "rgba(70,110,60,0.5)",
+    pebbleA: "rgba(130,130,110,0.42)",
+    pebbleB: "rgba(70,76,62,0.55)",
+    mandala: "rgba(232,210,140,0.08)",
+    outside: "rgba(2,8,4,0.82)",
+    fence: "#223220",
+    fenceHi: "rgba(150,180,110,0.3)",
+    post: "#2e4228",
+    postHi: "rgba(190,210,150,0.32)",
+    inner: "rgba(232,210,140,0.10)",
+  },
+  latian: {
+    g0: "#1c302c",
+    g1: "#12221f",
+    g2: "#0a1514",
+    g3: "#040b0a",
+    blotches: [
+      "rgba(40,84,70,0.2)",
+      "rgba(10,36,30,0.32)",
+      "rgba(70,96,54,0.12)",
+      "rgba(34,60,74,0.18)",
+      "rgba(60,70,40,0.1)",
+    ],
+    clear0: "rgba(70,84,58,0.36)",
+    clear1: "rgba(44,54,40,0.16)",
+    clear2: "rgba(44,54,40,0)",
+    patch: "rgba(20,30,30,0.26)",
+    grassA: "rgba(100,150,90,0.4)",
+    grassB: "rgba(50,100,80,0.48)",
+    pebbleA: "rgba(80,96,90,0.42)",
+    pebbleB: "rgba(44,58,56,0.55)",
+    mandala: "rgba(150,230,190,0.08)",
+    outside: "rgba(1,8,8,0.84)",
+    fence: "#1c332c",
+    fenceHi: "rgba(110,170,140,0.28)",
+    post: "#274238",
+    postHi: "rgba(150,205,170,0.3)",
+    inner: "rgba(150,230,190,0.10)",
+  },
+  lungsod: {
+    g0: "#231f33",
+    g1: "#181527",
+    g2: "#0e0c1a",
+    g3: "#07060f",
+    blotches: [
+      "rgba(70,60,110,0.18)",
+      "rgba(20,18,40,0.32)",
+      "rgba(120,80,90,0.1)",
+      "rgba(40,70,100,0.16)",
+      "rgba(90,70,50,0.1)",
+    ],
+    clear0: "rgba(86,74,86,0.32)",
+    clear1: "rgba(54,46,60,0.14)",
+    clear2: "rgba(54,46,60,0)",
+    patch: "rgba(8,8,16,0.28)",
+    grassA: "rgba(110,110,140,0.25)",
+    grassB: "rgba(70,70,100,0.3)",
+    pebbleA: "rgba(120,120,150,0.35)",
+    pebbleB: "rgba(60,60,90,0.5)",
+    mandala: "rgba(255,190,120,0.08)",
+    outside: "rgba(1,2,6,0.85)",
+    fence: "#242138",
+    fenceHi: "rgba(160,150,220,0.26)",
+    post: "#32304a",
+    postHi: "rgba(200,190,250,0.3)",
+    inner: "rgba(255,190,120,0.10)",
+  },
 };
 
 const TORCHES: { x: number; y: number }[] = [
@@ -141,13 +378,49 @@ interface PlayerState {
   dmgTakenMul: number;
   pickupR: number;
   regen: number;
+  // Expanded combat state
+  critChance: number;
+  critMul: number;
+  lifesteal: number;
+  thorns: number;
+  areaMul: number;
+  shield: number;
+  stamina: number;
+  maxStamina: number;
+  staminaDelay: number;
+  dodgeCd: number;
+  dodgeT: number;
+  dodgeDirX: number;
+  dodgeDirY: number;
+  activeCd: number;
+  activeMax: number;
+  ultCharge: number;
+  ultChargeMax: number;
+  ultTime: number;
+  ultKind: UltimateSkillKind | null;
+  ultTick: number;
+  dmgBoostT: number;
+  speedBoostT: number;
+  // Last input direction (for dodge / dash)
+  aimX: number;
+  aimY: number;
 }
 
-type EnemyState = "walk" | "windup" | "dash" | "charge";
+type EnemyState = "walk" | "windup" | "dash" | "charge" | "hidden";
+
+interface StatusFx {
+  slowT: number;
+  slowMul: number;
+  stunT: number;
+  burnT: number;
+  burnTick: number;
+  burnDps: number;
+}
 
 interface Enemy {
   id: number;
   type: EnemyId;
+  arch: EnemyArch;
   x: number;
   y: number;
   kx: number;
@@ -156,6 +429,7 @@ interface Enemy {
   maxHp: number;
   r: number;
   speed: number;
+  baseSpeed: number;
   dmg: number;
   xp: number;
   flash: number;
@@ -170,6 +444,11 @@ interface Enemy {
   dashX: number;
   dashY: number;
   cd3: number;
+  fx: StatusFx;
+  orbitPhase: number;
+  orbitR: number;
+  emergeT: number;
+  isBoss: boolean;
 }
 
 interface WeaponInst {
@@ -190,7 +469,27 @@ interface Shot {
   r: number;
   angle: number;
   hit: Set<number>;
+  kind?: "spear" | "arrow" | "kris" | "orb" | "star";
+  color?: string;
+  /** Boomerang blades return to the hero */
+  boomerang?: boolean;
+  originX?: number;
+  originY?: number;
+  maxDist?: number;
+  traveled?: number;
+  outbound?: boolean;
 }
+
+type EShotKind =
+  | "blood"
+  | "smoke"
+  | "curse"
+  | "thunder"
+  | "venom"
+  | "ice"
+  | "water"
+  | "fire"
+  | "shadow";
 
 interface EShot {
   x: number;
@@ -200,8 +499,13 @@ interface EShot {
   r: number;
   dmg: number;
   life: number;
-  kind: "blood" | "smoke" | "curse" | "thunder";
+  kind: EShotKind;
   anim: number;
+  color?: string;
+  slow?: number;
+  // Optional homing/acceleration patterns
+  homing?: number;
+  gravity?: number;
 }
 
 interface Gem {
@@ -214,6 +518,9 @@ interface Gem {
   age: number;
   pulled: boolean;
   dead: boolean;
+  /** Gold pickups (from loot drops) */
+  gold?: number;
+  kind?: "xp" | "gold" | "heal";
 }
 
 interface Wave {
@@ -226,6 +533,56 @@ interface Wave {
   life: number;
   maxLife: number;
   hit: Set<number>;
+  color?: string;
+  stun?: number;
+  slow?: number;
+  slowT?: number;
+  burn?: number;
+  fromPlayer?: boolean;
+}
+
+interface Ally {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  ttl: number;
+  maxTtl: number;
+  cd: number;
+  dmg: number;
+  color: string;
+  angle: number;
+  seed: number;
+  range: number;
+  kind: "spirit" | "bird" | "blade" | "seed";
+}
+
+interface Field {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  t: number;
+  maxT: number;
+  tick: number;
+  tickRate: number;
+  dmg: number;
+  color: string;
+  kind: "burn" | "slow" | "blackhole" | "holy" | "frost";
+  pull?: number;
+  slow?: number;
+  follow?: boolean;
+}
+
+interface Slash {
+  x: number;
+  y: number;
+  angle: number;
+  arc: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  color: string;
 }
 
 interface Bolt {
@@ -326,6 +683,7 @@ export class AnitoEngine {
   private lastBossType: BossId | null = null;
   private castColor = "#ffd166";
   private castLock = 0;
+  private weaponMastery: Record<string, number> = {};
   private runEvents: WaveEvent[] = [];
   private bgMap: MapId | null = null;
 
@@ -348,6 +706,9 @@ export class AnitoEngine {
     galaw: 0,
     balat: 0,
     puso: 0,
+    kritiko: 0,
+    sipsip: 0,
+    lawak: 0,
   };
   private shots: Shot[] = [];
   private eshots: EShot[] = [];
@@ -356,7 +717,29 @@ export class AnitoEngine {
   private bolts: Bolt[] = [];
   private particles: Particle[] = [];
   private texts: FloatText[] = [];
+  private allies: Ally[] = [];
+  private fields: Field[] = [];
+  private slashes: Slash[] = [];
   private alibataHits = new Map<number, number>();
+
+  // Hero skills & item triggers
+  private activeKind: ActiveSkillKind = "nova";
+  private activePower = 3;
+  private ultKindId: UltimateSkillKind = "cataclysm";
+  private ultPower = 7;
+  private itemTriggers: {
+    novaOnHurt: number;
+    healOnKill: number;
+    slowAura: number;
+    ultBurst: number;
+  } = { novaOnHurt: 0, healOnKill: 0, slowAura: 0, ultBurst: 0 };
+  private novaCd = 0;
+  private itemNovaCd = 0;
+  private ultraFlash = 0;
+  private goldCollected = 0;
+  private enemyKills: Record<string, number> = {};
+  private bossesDefeated: string[] = [];
+  private topHit = 0;
 
   private nextId = 1;
   private cam = { x: WORLD.w / 2, y: WORLD.h / 2 };
@@ -415,7 +798,7 @@ export class AnitoEngine {
     this.sfx.startAmbience(this.mapId);
     this.sfx.setMusicDuck(false);
     this.sfx.setMusicIntensity(0);
-    this.sfx.setMusicScene(this.mapId === "gubat" ? "gubat" : "baryo");
+    this.sfx.setMusicScene(mapMusicScene(this.mapId));
     this.sayHero("start");
   }
 
@@ -514,6 +897,24 @@ export class AnitoEngine {
     this.joy.active = Math.hypot(x, y) > 0.08;
   }
 
+  /** Trigger the hero's active skill (E key / touch button). */
+  useActive() {
+    if (this.phase !== "playing" || this.ending) return;
+    this.castActive();
+  }
+
+  /** Trigger the hero's charged ultimate (Q key / touch button). */
+  useUltimate() {
+    if (this.phase !== "playing" || this.ending) return;
+    this.castUltimate();
+  }
+
+  /** Dodge roll (Space / touch button). */
+  tryDodge() {
+    if (this.phase !== "playing" || this.ending) return;
+    this.doDodge();
+  }
+
   destroy() {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
@@ -551,6 +952,30 @@ export class AnitoEngine {
       dmgTakenMul: 1,
       pickupR: 100,
       regen: 0,
+      critChance: 0.05,
+      critMul: 1.75,
+      lifesteal: 0,
+      thorns: 0,
+      areaMul: 1,
+      shield: 0,
+      stamina: 100,
+      maxStamina: 100,
+      staminaDelay: 0,
+      dodgeCd: 0,
+      dodgeT: 0,
+      dodgeDirX: 1,
+      dodgeDirY: 0,
+      activeCd: 0,
+      activeMax: 9,
+      ultCharge: 0,
+      ultChargeMax: 30,
+      ultTime: 0,
+      ultKind: null,
+      ultTick: 0,
+      dmgBoostT: 0,
+      speedBoostT: 0,
+      aimX: 1,
+      aimY: 0,
     };
   }
 
@@ -561,7 +986,7 @@ export class AnitoEngine {
     this.chapterId = config.chapterId;
     this.charId = config.characterId;
     this.relics = new Set(config.relics);
-    this.reviveReady = this.relics.has("kandila");
+    this.reviveReady = false;
     this.revived = false;
     this.bonuses = config.bonuses ?? {
       damageMul: 1,
@@ -573,9 +998,38 @@ export class AnitoEngine {
       xpMul: 1,
       regen: 0,
     };
-    this.castColor = CHARACTERS[this.charId].castColor;
+    const hero = CHARACTERS[this.charId] ?? CHARACTERS["babaylan"];
+    this.charId = hero.id;
+    this.castColor = hero.castColor;
     this.castLock = 0;
+    this.weaponMastery = { ...(config.weaponMastery ?? {}) };
     this.runToken += 1;
+
+    // Hero active / ultimate kits
+    this.activeKind = (hero.active?.kind as ActiveSkillKind) ?? "nova";
+    this.activePower = hero.active?.power ?? 3;
+    this.ultKindId = (hero.ultimate?.kind as UltimateSkillKind) ?? "cataclysm";
+    this.ultPower = hero.ultimate?.power ?? 7;
+
+    // Item triggers, revive and starting shield from the equipped loadout
+    this.itemTriggers = { novaOnHurt: 0, healOnKill: 0, slowAura: 0, ultBurst: 0 };
+    let revive = false;
+    let shieldStart = 0;
+    for (const id of this.relics) {
+      const it = ITEMS[id];
+      if (!it) continue;
+      const lv = Math.min(5, Math.max(1, config.itemLevels?.[id] ?? 1));
+      const f = 1 + 0.2 * (lv - 1);
+      const tp = (it.triggerPower ?? 0) * f;
+      if (it.trigger === "novaOnHurt") this.itemTriggers.novaOnHurt += tp;
+      else if (it.trigger === "healOnKill") this.itemTriggers.healOnKill += tp;
+      else if (it.trigger === "slowAura") this.itemTriggers.slowAura += tp;
+      else if (it.trigger === "ultBurst") this.itemTriggers.ultBurst += tp;
+      else if (it.trigger === "shieldStart") shieldStart += tp;
+      else if (it.trigger === "revive") revive = true;
+      if (it.effect.revive) revive = true;
+    }
+    this.reviveReady = revive;
 
     if (this.bgMap !== config.mapId) {
       this.buildBackground(config.mapId);
@@ -593,6 +1047,9 @@ export class AnitoEngine {
     this.bolts = [];
     this.particles = [];
     this.texts = [];
+    this.allies = [];
+    this.fields = [];
+    this.slashes = [];
     this.alibataHits.clear();
     this.passiveLevels = {
       tapang: 0,
@@ -602,14 +1059,29 @@ export class AnitoEngine {
       galaw: 0,
       balat: 0,
       puso: 0,
+      kritiko: 0,
+      sipsip: 0,
+      lawak: 0,
     };
-    const hero = CHARACTERS[config.characterId];
     this.weapons = [
       { id: hero.startWeapon, level: 1, cd: 0.22, angle: 0 },
     ];
     this.player = this.freshPlayer();
     this.recalcStats();
     this.player.hp = this.player.maxHp;
+    this.player.stamina = this.player.maxStamina;
+    this.player.activeCd = 0;
+    this.player.activeMax = hero.active?.cooldown ?? 9;
+    this.player.ultChargeMax = hero.ultimate?.cooldown ?? 30;
+    this.player.ultCharge = Math.min(0.85, this.itemTriggers.ultBurst / 100);
+    this.player.shield = shieldStart;
+    this.novaCd = 0;
+    this.itemNovaCd = 0;
+    this.ultraFlash = 0;
+    this.goldCollected = 0;
+    this.enemyKills = {};
+    this.bossesDefeated = [];
+    this.topHit = 0;
     this.buildRunTimeline();
     this.bossesPending =
       this.mode === "story"
@@ -641,7 +1113,7 @@ export class AnitoEngine {
   private buildRunTimeline() {
     const events: WaveEvent[] = [];
     if (this.mode === "story") {
-      const ch = this.chapterId ? CHAPTERS[this.chapterId] : undefined;
+      const ch = this.chapterId ? getChapterDef(this.chapterId) : undefined;
       if (ch) {
         for (const e of ch.timeline) {
           events.push({ ...e, enemies: { ...e.enemies } });
@@ -649,7 +1121,7 @@ export class AnitoEngine {
       }
     } else {
       const map = MAPS[this.mapId];
-      for (let c = 0; c < 10; c++) {
+      for (let c = 0; c < 12; c++) {
         const scale = 1 + c * 0.22;
         for (const w of map.waves) {
           const enemies: Partial<Record<EnemyId, number>> = {};
@@ -666,19 +1138,17 @@ export class AnitoEngine {
           });
         }
       }
-      const otherBoss: BossId =
-        map.bossId === "kapre" ? "haring_tikbalang" : "kapre";
-      const order: BossId[] = [map.bossId, otherBoss];
-      for (let k = 0; k < 12; k++) {
-        const boss = order[k % 2];
-        const intro = BOSS_INTROS[boss];
+      const rotation = ENDLESS_BOSSES[this.mapId] ?? [map.bossId, "kapre"];
+      for (let k = 0; k < 18; k++) {
+        const boss = rotation[k % rotation.length];
+        const intro = bossIntroFor(boss, this.lang);
         events.push({
-          t: 90 + k * 100,
+          t: 85 + k * 95,
           kind: "boss",
           nameL: intro.nameL,
           subL: intro.subL,
           enemies: { [boss]: 1 },
-          hpMul: 1 + k * 0.35,
+          hpMul: 1 + k * 0.3,
         });
       }
     }
@@ -704,63 +1174,101 @@ export class AnitoEngine {
 
   private buildBackground(mapId: MapId) {
     const forest = mapId === "gubat";
-    const th = forest
-      ? {
-          g0: "#173a45",
-          g1: "#0c2730",
-          g2: "#071a1f",
-          g3: "#030c10",
-          blotches: [
-            "rgba(22,72,84,0.2)",
-            "rgba(8,34,42,0.3)",
-            "rgba(46,92,66,0.12)",
-            "rgba(58,38,96,0.16)",
-            "rgba(18,58,54,0.14)",
-          ],
-          clear0: "rgba(40,92,78,0.42)",
-          clear1: "rgba(22,58,52,0.18)",
-          clear2: "rgba(22,58,52,0)",
-          patch: "rgba(3,12,13,0.28)",
-          grassA: "rgba(62,150,124,0.45)",
-          grassB: "rgba(26,92,82,0.5)",
-          pebbleA: "rgba(86,120,116,0.45)",
-          pebbleB: "rgba(40,66,72,0.55)",
-          mandala: "rgba(143,242,224,0.08)",
-          outside: "rgba(1,7,9,0.82)",
-          fence: "#1b3a33",
-          fenceHi: "rgba(110,190,170,0.3)",
-          post: "#25473f",
-          postHi: "rgba(150,220,200,0.32)",
-          inner: "rgba(143,242,224,0.10)",
+    const th = THEME_PALETTES[mapId] ?? THEME_PALETTES.baryo;
+
+    // Theme-specific ground decor (water ripples, reeds, paving stones, terraces)
+    const tileTheme = (g: CanvasRenderingContext2D) => {
+      if (mapId === "dagat") {
+        g.strokeStyle = "rgba(170,225,240,0.14)";
+        for (let i = 0; i < 60; i++) {
+          const x = rand(80, WORLD.w - 80);
+          const y = rand(80, WORLD.h - 80);
+          const w = rand(40, 130);
+          g.lineWidth = rand(1.5, 3);
+          g.beginPath();
+          g.moveTo(x - w / 2, y);
+          g.quadraticCurveTo(x, y - rand(6, 14), x + w / 2, y);
+          g.stroke();
         }
-      : {
-          g0: "#12352a",
-          g1: "#0c261f",
-          g2: "#081b17",
-          g3: "#05110f",
-          blotches: [
-            "rgba(36,88,62,0.16)",
-            "rgba(10,42,34,0.28)",
-            "rgba(58,92,50,0.10)",
-            "rgba(22,62,74,0.16)",
-            "rgba(76,64,38,0.10)",
-          ],
-          clear0: "rgba(64,52,34,0.45)",
-          clear1: "rgba(42,38,26,0.18)",
-          clear2: "rgba(42,38,26,0)",
-          patch: "rgba(8,16,14,0.22)",
-          grassA: "rgba(44,104,72,0.5)",
-          grassB: "rgba(26,74,58,0.55)",
-          pebbleA: "rgba(64,78,72,0.5)",
-          pebbleB: "rgba(40,52,48,0.6)",
-          mandala: "rgba(242,193,78,0.08)",
-          outside: "rgba(2,8,7,0.8)",
-          fence: "#1f2e1f",
-          fenceHi: "rgba(120,150,96,0.32)",
-          post: "#2c3f29",
-          postHi: "rgba(160,190,130,0.35)",
-          inner: "rgba(242,193,78,0.10)",
-        };
+        for (let i = 0; i < 18; i++) {
+          const x = rand(100, WORLD.w - 100);
+          const y = rand(100, WORLD.h - 100);
+          g.fillStyle = "rgba(200,230,220,0.16)";
+          g.beginPath();
+          g.ellipse(x, y, rand(26, 70), rand(12, 26), rand(0, Math.PI), 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (mapId === "lungsod") {
+        g.strokeStyle = "rgba(190,180,230,0.09)";
+        g.lineWidth = 2;
+        for (let x = 120; x < WORLD.w; x += 150) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, WORLD.h);
+          g.stroke();
+        }
+        for (let y = 120; y < WORLD.h; y += 150) {
+          g.beginPath();
+          g.moveTo(0, y);
+          g.lineTo(WORLD.w, y);
+          g.stroke();
+        }
+        // Warm street-lamp halos
+        for (let i = 0; i < 16; i++) {
+          const x = rand(140, WORLD.w - 140);
+          const y = rand(140, WORLD.h - 140);
+          const glow = g.createRadialGradient(x, y, 2, x, y, 90);
+          glow.addColorStop(0, "rgba(255,190,120,0.16)");
+          glow.addColorStop(1, "rgba(255,190,120,0)");
+          g.fillStyle = glow;
+          g.beginPath();
+          g.arc(x, y, 90, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (mapId === "latian") {
+        for (let i = 0; i < 26; i++) {
+          const x = rand(100, WORLD.w - 100);
+          const y = rand(100, WORLD.h - 100);
+          const rx = rand(30, 95);
+          const ry = rand(14, 40);
+          g.fillStyle = "rgba(40,80,80,0.34)";
+          g.beginPath();
+          g.ellipse(x, y, rx, ry, rand(0, Math.PI), 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = "rgba(150,220,200,0.12)";
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.ellipse(x, y, rx * 0.6, ry * 0.5, 0, 0, Math.PI * 2);
+          g.stroke();
+        }
+        // Reeds along the edges
+        g.strokeStyle = "rgba(150,190,120,0.4)";
+        g.lineWidth = 2;
+        for (let i = 0; i < 220; i++) {
+          const edge = rand(0, 1) < 0.5;
+          const x = edge ? rand(WORLD.pad, WORLD.pad + 160) : rand(WORLD.w - WORLD.pad - 160, WORLD.w - WORLD.pad);
+          const y = rand(WORLD.pad, WORLD.h - WORLD.pad);
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + rand(-10, 10), y - 18, x + rand(-18, 18), y - rand(22, 44));
+          g.stroke();
+        }
+      } else if (mapId === "bundok") {
+        // Terraced field contours on the outer slopes
+        g.strokeStyle = "rgba(170,200,120,0.16)";
+        for (let i = 0; i < 12; i++) {
+          const yBase = 140 + i * 130;
+          g.lineWidth = 2.2;
+          g.beginPath();
+          for (let x = 80; x <= WORLD.w - 80; x += 60) {
+            const yy = yBase + Math.sin(x * 0.008 + i) * 22;
+            if (x === 80) g.moveTo(x, yy);
+            else g.lineTo(x, yy);
+          }
+          g.stroke();
+        }
+      }
+    };
     const c = document.createElement("canvas");
     c.width = WORLD.w;
     c.height = WORLD.h;
@@ -816,6 +1324,8 @@ export class AnitoEngine {
     g.beginPath();
     g.arc(WORLD.w / 2, WORLD.h / 2, 600, 0, TAU);
     g.fill();
+
+    tileTheme(g);
 
     // Scattered dark patches (worn footpaths)
     g.fillStyle = th.patch;
@@ -1142,6 +1652,20 @@ export class AnitoEngine {
         return;
       }
     }
+    if (this.phase === "playing") {
+      if (code === "KeyE") {
+        this.castActive();
+        return;
+      }
+      if (code === "KeyQ") {
+        this.castUltimate();
+        return;
+      }
+      if (code === "Space") {
+        this.doDodge();
+        return;
+      }
+    }
     this.keys.add(code);
   };
 
@@ -1204,6 +1728,7 @@ export class AnitoEngine {
 
     this.time += dt;
     this.updatePlayer(dt);
+    this.updateSkills(dt);
     this.updateWeapons(dt);
     this.updateWaves(dt);
     this.updateShots(dt);
@@ -1211,10 +1736,13 @@ export class AnitoEngine {
     this.separateEnemies();
     this.updateDirector(dt);
     this.updateEShots(dt);
+    this.updateAllies(dt);
+    this.updateFields(dt);
     this.updateGems(dt);
     this.updateParticles(dt);
     this.updateTexts(dt);
     this.updateBolts(dt);
+    this.updateSlashes(dt);
     this.updateCamera(dt);
 
     // Low-health heartbeat (talks to the music's danger layer as well)
@@ -1235,8 +1763,8 @@ export class AnitoEngine {
     }
   }
 
-  private updatePlayer(dt: number) {
-    const p = this.player;
+  /** Current movement input vector (normalized, length <= 1). */
+  private readInput(): { x: number; y: number } {
     let ix = 0;
     let iy = 0;
     if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) ix -= 1;
@@ -1252,18 +1780,90 @@ export class AnitoEngine {
       ix /= len;
       iy /= len;
     }
-    const sp = 235 * p.speedMul;
-    const k = 1 - Math.exp(-dt * 14);
-    p.vx = lerp(p.vx, ix * sp, k);
-    p.vy = lerp(p.vy, iy * sp, k);
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    return { x: ix, y: iy };
+  }
+
+  /** Direction the hero is aiming in (movement input, else last aim/facing). */
+  private aimDir(): { x: number; y: number } {
+    const inp = this.readInput();
+    const len = Math.hypot(inp.x, inp.y);
+    if (len > 0.25) return { x: inp.x / len, y: inp.y / len };
+    const p = this.player;
+    const al = Math.hypot(p.aimX, p.aimY) || 1;
+    return { x: p.aimX / al, y: p.aimY / al };
+  }
+
+  private updatePlayer(dt: number) {
+    const p = this.player;
+    const { x: ix, y: iy } = this.readInput();
+    const len = Math.hypot(ix, iy);
+    if (len > 0.25) {
+      p.aimX = ix / len;
+      p.aimY = iy / len;
+    }
+
+    // Timers: dodge, stamina, skills, boosts
+    if (p.dodgeCd > 0) p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+    if (p.staminaDelay > 0) p.staminaDelay -= dt;
+    else p.stamina = Math.min(p.maxStamina, p.stamina + 27 * dt);
+    if (p.activeCd > 0) p.activeCd = Math.max(0, p.activeCd - dt);
+    if (p.ultTime > 0) {
+      p.ultTime = Math.max(0, p.ultTime - dt);
+    } else if (!this.ending) {
+      p.ultCharge = Math.min(
+        1,
+        p.ultCharge + (dt / Math.max(6, p.ultChargeMax)),
+      );
+    }
+    if (p.dmgBoostT > 0) {
+      p.dmgBoostT -= dt;
+      if (p.dmgBoostT <= 0) {
+        p.dmgBoostT = 0;
+        this.recalcStats();
+      }
+    }
+    if (p.speedBoostT > 0) {
+      p.speedBoostT -= dt;
+      if (p.speedBoostT <= 0) {
+        p.speedBoostT = 0;
+        this.recalcStats();
+      }
+    }
+
+    if (p.dodgeT > 0) {
+      p.dodgeT = Math.max(0, p.dodgeT - dt);
+      p.vx = p.dodgeDirX * DODGE_SPEED;
+      p.vy = p.dodgeDirY * DODGE_SPEED;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (Math.random() < dt * 40) {
+        this.addParticle({
+          x: p.x + rand(-6, 6),
+          y: p.y + rand(-4, 10),
+          vx: rand(-12, 12),
+          vy: rand(-22, -6),
+          life: 0.28,
+          size: rand(3, 5),
+          color: this.castColor,
+          glow: true,
+          drag: 2,
+        });
+      }
+    } else {
+      const sp = 235 * p.speedMul;
+      const k = 1 - Math.exp(-dt * 14);
+      p.vx = lerp(p.vx, ix * sp, k);
+      p.vy = lerp(p.vy, iy * sp, k);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
     const min = WORLD.pad + p.r + 8;
     p.x = clamp(p.x, min, WORLD.w - min);
     p.y = clamp(p.y, min, WORLD.h - min);
     if (Math.abs(ix) > 0.25) p.facing = ix > 0 ? 1 : -1;
-    p.moving = clamp(Math.hypot(p.vx, p.vy) / sp, 0, 1);
-    if (p.moving > 0.05) p.anim += dt;
+    const baseSp = 235 * p.speedMul;
+    p.moving = clamp(Math.hypot(p.vx, p.vy) / Math.max(1, baseSp), 0, 1);
+    if (p.moving > 0.05 && p.dodgeT <= 0) p.anim += dt;
     this.footCd -= dt;
     if (p.moving > 0.35 && this.footCd <= 0) {
       this.sfx.play("step");
@@ -1275,6 +1875,648 @@ export class AnitoEngine {
     if (p.regen > 0 && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + p.regen * dt);
     }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  HERO SKILLS: DODGE, ACTIVE (E), ULTIMATE (Q)                    */
+  /* ---------------------------------------------------------------- */
+
+  private doDodge() {
+    const p = this.player;
+    if (this.ending || p.dodgeT > 0 || p.dodgeCd > 0 || p.stamina < DODGE_COST) return;
+    const dir = this.aimDir();
+    p.dodgeDirX = dir.x;
+    p.dodgeDirY = dir.y;
+    p.dodgeT = DODGE_TIME;
+    p.dodgeCd = 0.5;
+    p.invuln = Math.max(p.invuln, DODGE_IFRAMES);
+    p.stamina = Math.max(0, p.stamina - DODGE_COST);
+    p.staminaDelay = 0.42;
+    this.sfx.play("dodge");
+    this.spawnBurst(
+      p.x,
+      p.y + 6,
+      8,
+      ["#fff3d6", this.castColor, "#9ae6ff"],
+      30,
+      130,
+      0.16,
+      0.32,
+      2,
+      4,
+      true,
+    );
+  }
+
+  private castActive() {
+    const p = this.player;
+    if (p.activeCd > 0 || this.ending || this.phase !== "playing") return;
+    const hero = CHARACTERS[this.charId];
+    const cd = p.activeMax;
+    p.activeCd = cd;
+    p.cast = 0.36;
+    const col = hero.castColor;
+    this.castColor = col;
+    const base = 16 * p.damageMul;
+    const power = this.activePower;
+    const area = p.areaMul;
+    this.sfx.play("active");
+    this.sfx.play(castSfxFor(this.charId));
+    const name = loc(hero.active?.nameL, this.lang);
+    this.addText(p.x, p.y - 46, name, col, 16);
+    switch (this.activeKind) {
+      case "nova": {
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 150 * area,
+          dmg: base * power,
+          knock: 360,
+          life: 0.5,
+          maxLife: 0.5,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+        });
+        this.shake = Math.max(this.shake, 7);
+        this.spawnBurst(p.x, p.y, 20, [col, "#fff3d6"], 80, 320, 0.25, 0.55, 2, 5, true);
+        break;
+      }
+      case "dash": {
+        const dir = this.aimDir();
+        const sx = p.x;
+        const sy = p.y;
+        const dist = 190;
+        const ex = clamp(sx + dir.x * dist, WORLD.pad + 26, WORLD.w - WORLD.pad - 26);
+        const ey = clamp(sy + dir.y * dist, WORLD.pad + 26, WORLD.h - WORLD.pad - 26);
+        const dx = ex - sx;
+        const dy = ey - sy;
+        const segLen2 = dx * dx + dy * dy || 1;
+        const dmg = base * power * 1.2;
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          const t = clamp(((e.x - sx) * dx + (e.y - sy) * dy) / segLen2, 0, 1);
+          const nx = sx + dx * t;
+          const ny = sy + dy * t;
+          const ex2 = e.x - nx;
+          const ey2 = e.y - ny;
+          const rr2 = e.r + 62;
+          if (ex2 * ex2 + ey2 * ey2 < rr2 * rr2) {
+            this.damageEnemy(e, dmg, col, 15);
+            if (!e.dead) this.applySlow(e, 0.5, 1.2);
+          }
+        }
+        for (let i = 0; i < 9; i++) {
+          const t = i / 8;
+          this.spawnBurst(sx + dx * t, sy + dy * t, 4, [col, "#ffffff"], 20, 90, 0.18, 0.35, 2, 4, true);
+        }
+        p.x = ex;
+        p.y = ey;
+        p.invuln = Math.max(p.invuln, 0.5);
+        this.shake = Math.max(this.shake, 5);
+        break;
+      }
+      case "heal": {
+        const heal = p.maxHp * power;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        const ward = p.maxHp * power * 0.6;
+        p.shield += ward;
+        this.sfx.play("heal");
+        this.addText(p.x, p.y - 62, `+${Math.round(heal)}`, "#8fe6a4", 17);
+        this.spawnBurst(p.x, p.y, 18, ["#8fe6a4", "#d4ffc8", "#fff3d6"], 30, 150, 0.3, 0.6, 2, 4, true);
+        break;
+      }
+      case "shield": {
+        p.shield += p.maxHp * power;
+        this.sfx.play("shield");
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 135 * area,
+          dmg: base * power * 0.4,
+          knock: 260,
+          life: 0.4,
+          maxLife: 0.4,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+        });
+        this.spawnBurst(p.x, p.y, 14, [col, "#ffffff"], 40, 200, 0.25, 0.5, 2, 5, true);
+        break;
+      }
+      case "volley": {
+        const n = Math.min(20, 7 + Math.floor(power * 1.5));
+        const baseA = Math.atan2(p.aimY, p.aimX);
+        for (let k = 0; k < n; k++) {
+          const a = baseA + (k * TAU) / n;
+          this.shots.push({
+            x: p.x + Math.cos(a) * 18,
+            y: p.y + Math.sin(a) * 18 - 6,
+            vx: Math.cos(a) * 640,
+            vy: Math.sin(a) * 640,
+            dmg: base * power * 0.8,
+            pierce: 2,
+            life: 1.15,
+            r: 8,
+            angle: a,
+            hit: new Set<number>(),
+            kind: "star",
+            color: col,
+          });
+        }
+        this.sfx.play("shoot");
+        break;
+      }
+      case "chain": {
+        const maxTargets = Math.min(12, 6 + Math.floor(power));
+        const dmg = base * power * 0.9;
+        const hit = new Set<number>();
+        let cur: Enemy | null = this.nearestEnemy(p.x, p.y, 520);
+        if (!cur) {
+          p.activeCd = Math.min(cd, 1.2);
+          this.addText(p.x, p.y - 62, loc({ en: "No target", tl: "Walang target" }, this.lang), "#f4ead2", 13);
+          break;
+        }
+        const pts: { x: number; y: number }[] = [{ x: p.x, y: p.y - 10 }];
+        for (let i = 0; i < maxTargets && cur; i++) {
+          hit.add(cur.id);
+          pts.push({ x: cur.x, y: cur.y });
+          this.damageEnemy(cur, dmg, "#a7e8ff", 14);
+          this.applyStun(cur, 0.25);
+          cur = this.nearestEnemy(cur.x, cur.y, 280, hit);
+        }
+        this.addBolt(pts);
+        this.sfx.play("lightning");
+        break;
+      }
+      case "summon": {
+        const count = power >= 3.5 ? 3 : 2;
+        const ttl = 7 + power * 1.5;
+        const dmg = base * 0.8;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * TAU + rand(0, 1);
+          this.allies.push({
+            x: p.x + Math.cos(a) * 42,
+            y: p.y + Math.sin(a) * 42,
+            vx: 0,
+            vy: 0,
+            ttl,
+            maxTtl: ttl,
+            cd: rand(0.2, 0.6),
+            dmg,
+            color: col,
+            angle: a,
+            seed: i / Math.max(1, count),
+            range: 300,
+            kind: "spirit",
+          });
+        }
+        this.sfx.play("summon");
+        this.spawnBurst(p.x, p.y, 14, [col, "#fff3d6"], 40, 170, 0.3, 0.6, 2, 4, true);
+        break;
+      }
+      case "slow": {
+        this.fields.push({
+          x: p.x,
+          y: p.y,
+          r: 235 * area,
+          maxR: 235 * area,
+          t: 0,
+          maxT: 5.5,
+          tick: 0,
+          tickRate: 0.4,
+          dmg: base * power * 0.18,
+          color: "#9be7ff",
+          kind: "slow",
+          slow: 0.42,
+          follow: true,
+        });
+        this.sfx.play("frost");
+        break;
+      }
+    }
+    this.emitHud();
+  }
+
+  private castUltimate() {
+    const p = this.player;
+    if (this.ending || p.ultCharge < 1 || p.ultTime > 0) return;
+    const hero = CHARACTERS[this.charId];
+    const col = hero.castColor;
+    this.castColor = col;
+    p.ultCharge = 0;
+    p.ultKind = this.ultKindId;
+    p.ultTime = 2.6;
+    p.invuln = Math.max(p.invuln, 0.9);
+    p.cast = 0.36;
+    this.ultraFlash = 1;
+    this.shake = Math.max(this.shake, 14);
+    const base = 18 * p.damageMul;
+    const power = this.ultPower;
+    const area = p.areaMul;
+    const ultCd = p.ultChargeMax;
+    this.sfx.play("ultimate");
+    this.sfx.play(castSfxFor(this.charId));
+    const uname = loc(hero.ultimate?.nameL, this.lang);
+    this.addText(p.x, p.y - 64, uname.toUpperCase(), col, 24);
+    this.spawnBurst(p.x, p.y, 40, [col, "#fff3d6", "#ffd166"], 80, 420, 0.4, 0.9, 2, 6, true);
+    switch (this.ultKindId) {
+      case "storm": {
+        this.fields.push({
+          x: p.x,
+          y: p.y,
+          r: 360 * area,
+          maxR: 360 * area,
+          t: 0,
+          maxT: 4.4,
+          tick: 0,
+          tickRate: 0.22,
+          dmg: base * power * 0.42,
+          color: "#a7e8ff",
+          kind: "holy",
+          follow: true,
+        });
+        this.sfx.play("thunder");
+        break;
+      }
+      case "cataclysm": {
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 270 * area,
+          dmg: base * power,
+          knock: 420,
+          life: 0.6,
+          maxLife: 0.6,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+          burn: 2.2,
+        });
+        this.fields.push({
+          x: p.x,
+          y: p.y,
+          r: 240 * area,
+          maxR: 240 * area,
+          t: 0,
+          maxT: 6,
+          tick: 0,
+          tickRate: 0.45,
+          dmg: base * power * 0.22,
+          color: col,
+          kind: "burn",
+          follow: true,
+        });
+        this.sfx.play("gong");
+        break;
+      }
+      case "avatar": {
+        const heal = p.maxHp * 0.45;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        p.shield += p.maxHp * 0.45;
+        p.dmgBoostT = 10;
+        p.speedBoostT = 10;
+        this.recalcStats();
+        this.sfx.play("heal");
+        this.sfx.play("shield");
+        this.addText(p.x, p.y - 88, `+${Math.round(heal)}`, "#8fe6a4", 18);
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 190 * area,
+          dmg: base * power * 0.6,
+          knock: 300,
+          life: 0.45,
+          maxLife: 0.45,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+        });
+        break;
+      }
+      case "soulPack": {
+        const count = 5;
+        const ttl = 12;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * TAU;
+          this.allies.push({
+            x: p.x + Math.cos(a) * 50,
+            y: p.y + Math.sin(a) * 50,
+            vx: 0,
+            vy: 0,
+            ttl,
+            maxTtl: ttl,
+            cd: rand(0.1, 0.5),
+            dmg: base * power * 0.32,
+            color: col,
+            angle: a,
+            seed: i / count,
+            range: 360,
+            kind: i % 3 === 0 ? "bird" : i % 3 === 1 ? "spirit" : "blade",
+          });
+        }
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 250 * area,
+          dmg: base * power * 0.5,
+          knock: 380,
+          life: 0.55,
+          maxLife: 0.55,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+        });
+        this.sfx.play("summon");
+        break;
+      }
+      case "blackhole": {
+        const dir = this.aimDir();
+        const cx = clamp(p.x + dir.x * 150, WORLD.pad + 60, WORLD.w - WORLD.pad - 60);
+        const cy = clamp(p.y + dir.y * 150, WORLD.pad + 60, WORLD.h - WORLD.pad - 60);
+        this.fields.push({
+          x: cx,
+          y: cy,
+          r: 195 * area,
+          maxR: 195 * area,
+          t: 0,
+          maxT: 4.6,
+          tick: 0,
+          tickRate: 0.25,
+          dmg: base * power * 0.32,
+          color: col,
+          kind: "blackhole",
+          pull: 520,
+        });
+        this.sfx.play("curse");
+        break;
+      }
+      case "sunburst": {
+        const n = 26;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * TAU;
+          this.shots.push({
+            x: p.x + Math.cos(a) * 16,
+            y: p.y + Math.sin(a) * 16 - 6,
+            vx: Math.cos(a) * 700,
+            vy: Math.sin(a) * 700,
+            dmg: base * power * 0.6,
+            pierce: 3,
+            life: 1.5,
+            r: 9,
+            angle: a,
+            hit: new Set<number>(),
+            kind: "star",
+            color: col,
+          });
+        }
+        this.waves.push({
+          x: p.x,
+          y: p.y,
+          r: 12,
+          maxR: 210 * area,
+          dmg: base * power * 0.4,
+          knock: 320,
+          life: 0.5,
+          maxLife: 0.5,
+          hit: new Set<number>(),
+          color: col,
+          fromPlayer: true,
+        });
+        const heal = p.maxHp * 0.18;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this.shake = Math.max(this.shake, 18);
+        this.sfx.play("thunder");
+        break;
+      }
+    }
+    p.ultChargeMax = ultCd;
+    this.emitHud();
+  }
+
+  private updateSkills(dt: number) {
+    if (this.itemNovaCd > 0) this.itemNovaCd = Math.max(0, this.itemNovaCd - dt);
+    if (this.novaCd > 0) this.novaCd = Math.max(0, this.novaCd - dt);
+    if (this.ultraFlash > 0) this.ultraFlash = Math.max(0, this.ultraFlash - dt * 1.8);
+    // Item trigger: slow aura around the hero
+    if (this.itemTriggers.slowAura > 0 && this.enemies.length > 0) {
+      const r = 150 * this.player.areaMul;
+      const r2 = r * r;
+      const mul = 1 - Math.min(0.35, this.itemTriggers.slowAura);
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - this.player.x;
+        const dy = e.y - this.player.y;
+        if (dx * dx + dy * dy < r2) {
+          this.applySlow(e, mul, 0.3);
+        }
+      }
+    }
+  }
+
+  private updateAllies(dt: number) {
+    if (this.allies.length === 0) return;
+    const p = this.player;
+    for (let i = this.allies.length - 1; i >= 0; i--) {
+      const a = this.allies[i];
+      a.ttl -= dt;
+      a.cd -= dt;
+      a.angle += dt * 1.4;
+      const orbitR = 54 + a.seed * 26;
+      let tx = p.x + Math.cos(a.angle + a.seed * TAU) * orbitR;
+      let ty = p.y + Math.sin(a.angle + a.seed * TAU) * orbitR * 0.8 - 10;
+      const target = this.nearestEnemy(a.x, a.y, a.range);
+      if (target) {
+        const dx = target.x - a.x;
+        const dy = target.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > 90) {
+          tx = target.x - (dx / d) * 70;
+          ty = target.y - (dy / d) * 70;
+        }
+        if (a.cd <= 0) {
+          a.cd = 0.55;
+          const aim = Math.atan2(dy, dx);
+          this.shots.push({
+            x: a.x,
+            y: a.y,
+            vx: Math.cos(aim) * 600,
+            vy: Math.sin(aim) * 600,
+            dmg: a.dmg,
+            pierce: 1,
+            life: 1.3,
+            r: 6,
+            angle: aim,
+            hit: new Set<number>(),
+            kind: "orb",
+            color: a.color,
+          });
+        }
+      }
+      const k = 1 - Math.exp(-dt * 7);
+      a.vx = lerp(a.vx, (tx - a.x) * 5, k);
+      a.vy = lerp(a.vy, (ty - a.y) * 5, k);
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+      if (Math.random() < dt * 8) {
+        this.addParticle({
+          x: a.x + rand(-4, 4),
+          y: a.y + rand(-4, 4),
+          vx: rand(-8, 8),
+          vy: rand(-24, -6),
+          life: 0.35,
+          size: rand(1.6, 3),
+          color: a.color,
+          glow: true,
+          drag: 2,
+        });
+      }
+      if (a.ttl <= 0) {
+        this.spawnBurst(a.x, a.y, 8, [a.color, "#fff3d6"], 30, 120, 0.2, 0.4, 1.6, 3, true);
+        this.allies.splice(i, 1);
+      }
+    }
+  }
+
+  private updateFields(dt: number) {
+    if (this.fields.length === 0) return;
+    const p = this.player;
+    for (let i = this.fields.length - 1; i >= 0; i--) {
+      const f = this.fields[i];
+      f.t += dt;
+      f.tick -= dt;
+      if (f.follow) {
+        f.x = p.x;
+        f.y = p.y;
+      }
+      const alive = f.t < f.maxT;
+      if (alive && f.tick <= 0) {
+        f.tick = f.tickRate;
+        const r2 = f.r * f.r;
+        if (f.kind === "burn") {
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = e.x - f.x;
+            const dy = e.y - f.y;
+            if (dx * dx + dy * dy < (f.r + e.r) * (f.r + e.r)) {
+              this.damageEnemy(e, f.dmg, f.color, 12, { noCrit: true, quiet: true });
+              if (!e.dead) this.applyBurn(e, f.dmg * 0.25, 1.2);
+            }
+          }
+          if (Math.random() < 0.7) {
+            const a = rand(0, TAU);
+            const rr2 = Math.random() * f.r;
+            this.addParticle({
+              x: f.x + Math.cos(a) * rr2,
+              y: f.y + Math.sin(a) * rr2,
+              vx: rand(-10, 10),
+              vy: rand(-60, -24),
+              life: rand(0.4, 0.8),
+              size: rand(2.5, 5),
+              color: pick([f.color, "#ffb347", "#ffe6a3"]),
+              glow: true,
+              drag: 1.2,
+            });
+          }
+        } else if (f.kind === "slow" || f.kind === "frost") {
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = e.x - f.x;
+            const dy = e.y - f.y;
+            if (dx * dx + dy * dy < (f.r + e.r) * (f.r + e.r)) {
+              if (f.dmg > 0) this.damageEnemy(e, f.dmg, f.color, 11, { noCrit: true, quiet: true });
+              if (!e.dead) this.applySlow(e, 1 - (f.slow ?? 0.35), 0.7);
+            }
+          }
+        } else if (f.kind === "holy") {
+          const cands: Enemy[] = [];
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = e.x - f.x;
+            const dy = e.y - f.y;
+            if (dx * dx + dy * dy < (f.r + e.r) * (f.r + e.r)) cands.push(e);
+          }
+          const strikes = Math.min(4, cands.length);
+          for (let s = 0; s < strikes; s++) {
+            const e = cands[Math.floor(Math.random() * cands.length)];
+            if (!e || e.dead) continue;
+            this.addBolt([
+              { x: e.x + rand(-30, 30), y: e.y - 320 },
+              { x: e.x, y: e.y },
+            ]);
+            this.damageEnemy(e, f.dmg, f.color, 14, { quiet: true });
+            if (!e.dead) this.applyStun(e, 0.15);
+          }
+        } else if (f.kind === "blackhole") {
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = f.x - e.x;
+            const dy = f.y - e.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d < f.r * 1.9) {
+              const pull = (f.pull ?? 400) * (e.isBoss ? 0.12 : 1) * (f.tickRate || 0.25);
+              e.kx += (dx / d) * pull * 2.2;
+              e.ky += (dy / d) * pull * 2.2;
+            }
+            if (d < f.r + e.r) {
+              this.damageEnemy(e, f.dmg, f.color, 12, { noCrit: true, quiet: true });
+            }
+          }
+          const a = rand(0, TAU);
+          this.addParticle({
+            x: f.x + Math.cos(a) * f.r,
+            y: f.y + Math.sin(a) * f.r,
+            vx: -Math.cos(a) * 260,
+            vy: -Math.sin(a) * 260,
+            life: 0.35,
+            size: rand(2, 4.5),
+            color: pick([f.color, "#ffffff"]),
+            glow: true,
+            drag: 0.5,
+          });
+        }
+        void r2;
+      }
+      if (!alive) this.fields.splice(i, 1);
+    }
+  }
+
+  private updateSlashes(dt: number) {
+    if (this.slashes.length === 0) return;
+    for (let i = this.slashes.length - 1; i >= 0; i--) {
+      this.slashes[i].life -= dt;
+      if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  ENEMY STATUS EFFECTS                                            */
+  /* ---------------------------------------------------------------- */
+
+  private applySlow(e: Enemy, mul: number, dur: number) {
+    if (e.dead) return;
+    const m = e.isBoss ? 1 - (1 - mul) * 0.5 : mul;
+    e.fx.slowMul = Math.min(e.fx.slowT > 0 ? e.fx.slowMul : 1, m);
+    e.fx.slowT = Math.max(e.fx.slowT, dur);
+  }
+
+  private applyStun(e: Enemy, dur: number) {
+    if (e.dead) return;
+    const d = e.isBoss ? Math.min(0.35, dur * 0.3) : dur;
+    e.fx.stunT = Math.max(e.fx.stunT, d);
+  }
+
+  private applyBurn(e: Enemy, dps: number, dur: number) {
+    if (e.dead) return;
+    const d = e.isBoss ? dps * 0.6 : dps;
+    if (e.fx.burnT <= 0) e.fx.burnTick = 0.35;
+    e.fx.burnDps = Math.max(e.fx.burnDps, d);
+    e.fx.burnT = Math.max(e.fx.burnT, dur);
   }
 
   /** Signature cast animation + hero-coloured burst whenever a weapon fires */
@@ -1297,17 +2539,21 @@ export class AnitoEngine {
       3.8,
       true,
     );
-    this.sfx.play(CAST_SFX[this.charId]);
+    this.sfx.play(castSfxFor(this.charId));
   }
 
   private sayHero(key: HeroVoiceKey) {
-    const line = loc(HERO_VOICE[this.charId][key], this.lang);
+    const voice = HERO_VOICE[this.charId];
+    const line = loc(voice ? voice[key] : { en: "" }, this.lang);
     this.sfx.voiceHero(this.charId, key, this.lang);
     this.cb.onVoice?.(line, "hero");
   }
 
   private wStats(w: WeaponInst): WeaponLevelStats {
-    return WEAPONS[w.id].levels[w.level - 1];
+    const s = WEAPONS[w.id].levels[w.level - 1];
+    const lv = Math.max(1, this.weaponMastery[w.id] ?? 1);
+    const mul = 1 + (lv - 1) * 0.06;
+    return mul === 1 ? s : { ...s, dmg: Math.round(s.dmg * mul * 10) / 10 };
   }
 
   private nearestEnemy(
@@ -1334,11 +2580,12 @@ export class AnitoEngine {
 
   private updateWeapons(dt: number) {
     const p = this.player;
+    const area = p.areaMul;
     for (const w of this.weapons) {
       const s = this.wStats(w);
       if (w.id === "alibata") {
         const speed = s.speed ?? 2.4;
-        const radius = s.radius ?? 80;
+        const radius = (s.radius ?? 80) * area;
         const n = s.glyphs ?? 2;
         w.angle += speed * dt;
         this.triggerCast();
@@ -1398,6 +2645,7 @@ export class AnitoEngine {
               r: 9,
               angle: a,
               hit: new Set<number>(),
+              kind: "spear",
             });
           }
           w.cd = s.cd * p.cdMul;
@@ -1437,7 +2685,7 @@ export class AnitoEngine {
         }
         case "apoy": {
           w.cd = s.cd * p.cdMul;
-          const radius = (s.radius ?? 85) + 4;
+          const radius = (s.radius ?? 85) * area + 4;
           const dmg = s.dmg * p.damageMul;
           for (const e of this.enemies) {
             if (e.dead) continue;
@@ -1446,6 +2694,7 @@ export class AnitoEngine {
             const rr2 = radius + e.r;
             if (dx * dx + dy * dy < rr2 * rr2) {
               this.damageEnemy(e, dmg, "#ffb05c", 13);
+              if (!e.dead) this.applyBurn(e, dmg * 0.22 + 1.2, 1.6);
             }
           }
           this.sfx.play("apoy");
@@ -1465,7 +2714,7 @@ export class AnitoEngine {
           break;
         }
         case "kulintang": {
-          const radius = s.radius ?? 150;
+          const radius = (s.radius ?? 150) * area;
           let any = false;
           for (const e of this.enemies) {
             if (e.dead) continue;
@@ -1491,10 +2740,207 @@ export class AnitoEngine {
             life: 0.55,
             maxLife: 0.55,
             hit: new Set<number>(),
+            color: "#ffd166",
+            fromPlayer: true,
           });
           w.cd = s.cd * p.cdMul;
           this.shake = Math.max(this.shake, 3.5);
           this.sfx.play("gong");
+          this.triggerCast();
+          break;
+        }
+        case "kampilan": {
+          const target = this.nearestEnemy(p.x, p.y, 260 * area);
+          if (!target) {
+            w.cd = 0.1;
+            break;
+          }
+          const angle = Math.atan2(target.y - p.y, target.x - p.x);
+          const radius = (s.radius ?? 125) * area;
+          const arc = s.arc ?? 1.15;
+          let hitAny = false;
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const dx = e.x - p.x;
+            const dy = e.y - p.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > radius + e.r) continue;
+            let da = Math.atan2(dy, dx) - angle;
+            da = Math.atan2(Math.sin(da), Math.cos(da));
+            if (Math.abs(da) > arc) continue;
+            hitAny = true;
+            this.damageEnemy(e, s.dmg * p.damageMul, "#ffe9b0", 15);
+            if (!e.dead) {
+              const kb = (s.knockback ?? 140) * (e.isBoss ? 0.25 : 1);
+              e.kx += (dx / d) * kb;
+              e.ky += (dy / d) * kb;
+            }
+          }
+          this.slashes.push({
+            x: p.x,
+            y: p.y,
+            angle,
+            arc,
+            radius,
+            life: 0.2,
+            maxLife: 0.2,
+            color: "#ffe9b0",
+          });
+          w.cd = s.cd * p.cdMul;
+          if (hitAny) this.sfx.play("slash");
+          this.triggerCast();
+          break;
+        }
+        case "pana": {
+          const target = this.nearestEnemy(p.x, p.y, 1000);
+          if (!target) {
+            w.cd = 0.08;
+            break;
+          }
+          const base = Math.atan2(target.y - p.y, target.x - p.x);
+          const count = s.count ?? 3;
+          const spread = s.arc ?? 0.5;
+          const speed = s.speed ?? 880;
+          for (let k = 0; k < count; k++) {
+            const a =
+              base +
+              (count === 1 ? 0 : (k / (count - 1) - 0.5) * spread * 2) +
+              rand(-0.02, 0.02);
+            this.shots.push({
+              x: p.x + Math.cos(a) * 18,
+              y: p.y + Math.sin(a) * 18 - 8,
+              vx: Math.cos(a) * speed,
+              vy: Math.sin(a) * speed,
+              dmg: s.dmg * p.damageMul,
+              pierce: s.pierce ?? 1,
+              life: 1.2,
+              r: 7,
+              angle: a,
+              hit: new Set<number>(),
+              kind: "arrow",
+              color: "#e8f4ff",
+            });
+          }
+          w.cd = s.cd * p.cdMul;
+          this.sfx.play("arrow");
+          this.triggerCast();
+          break;
+        }
+        case "kris": {
+          const target = this.nearestEnemy(p.x, p.y, 900);
+          if (!target) {
+            w.cd = 0.08;
+            break;
+          }
+          const base = Math.atan2(target.y - p.y, target.x - p.x);
+          const count = s.count ?? 1;
+          const speed = s.speed ?? 520;
+          for (let k = 0; k < count; k++) {
+            const a = base + (k - (count - 1) / 2) * 0.24;
+            this.shots.push({
+              x: p.x,
+              y: p.y - 8,
+              vx: Math.cos(a) * speed,
+              vy: Math.sin(a) * speed,
+              dmg: s.dmg * p.damageMul,
+              pierce: s.pierce ?? 5,
+              life: 3.4,
+              r: 12,
+              angle: a,
+              hit: new Set<number>(),
+              kind: "kris",
+              color: "#ffd9a8",
+              boomerang: true,
+              originX: p.x,
+              originY: p.y,
+              maxDist: (s.radius ?? 260) * area,
+              traveled: 0,
+              outbound: true,
+            });
+          }
+          w.cd = s.cd * p.cdMul;
+          this.sfx.play("boomerang");
+          this.triggerCast();
+          break;
+        }
+        case "batingaw": {
+          const radius = (s.radius ?? 130) * area;
+          let any = false;
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            if (Math.hypot(e.x - p.x, e.y - p.y) < radius + e.r) {
+              any = true;
+              break;
+            }
+          }
+          if (!any) {
+            w.cd = 0.12;
+            break;
+          }
+          this.waves.push({
+            x: p.x,
+            y: p.y,
+            r: 14,
+            maxR: radius,
+            dmg: s.dmg * p.damageMul,
+            knock: s.knockback ?? 120,
+            life: 0.5,
+            maxLife: 0.5,
+            hit: new Set<number>(),
+            color: "#ffe6a3",
+            fromPlayer: true,
+            stun: s.stun ?? 0.55,
+          });
+          w.cd = s.cd * p.cdMul;
+          this.sfx.play("bell");
+          this.triggerCast();
+          break;
+        }
+        case "yelo": {
+          const radius = (s.radius ?? 105) * area;
+          let any = false;
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            if (Math.hypot(e.x - p.x, e.y - p.y) < radius + e.r) {
+              any = true;
+              break;
+            }
+          }
+          if (!any) {
+            w.cd = 0.12;
+            break;
+          }
+          this.waves.push({
+            x: p.x,
+            y: p.y,
+            r: 12,
+            maxR: radius,
+            dmg: s.dmg * p.damageMul,
+            knock: s.knockback ?? 40,
+            life: 0.45,
+            maxLife: 0.45,
+            hit: new Set<number>(),
+            color: "#a7e8ff",
+            fromPlayer: true,
+            slow: s.slow ?? 0.3,
+            slowT: 2.4,
+          });
+          for (let k = 0; k < 6; k++) {
+            const a = rand(0, TAU);
+            this.addParticle({
+              x: p.x + Math.cos(a) * radius * rand(0.5, 0.95),
+              y: p.y + Math.sin(a) * radius * rand(0.5, 0.95),
+              vx: rand(-20, 20),
+              vy: rand(-44, -10),
+              life: rand(0.3, 0.55),
+              size: rand(2, 3.6),
+              color: pick(["#a7e8ff", "#e8f8ff", "#6fc7e8"]),
+              glow: true,
+              drag: 1.4,
+            });
+          }
+          w.cd = s.cd * p.cdMul;
+          this.sfx.play("frost");
           this.triggerCast();
           break;
         }
@@ -1509,6 +2955,7 @@ export class AnitoEngine {
       const prog = 1 - Math.max(0, w.life) / w.maxLife;
       const e2 = 1 - Math.pow(1 - prog, 3);
       w.r = w.maxR * e2;
+      const col = w.color ?? "#ffd166";
       for (const e of this.enemies) {
         if (e.dead || w.hit.has(e.id)) continue;
         const dx = e.x - w.x;
@@ -1516,11 +2963,15 @@ export class AnitoEngine {
         const d = Math.hypot(dx, dy) || 1;
         if (d <= w.r + e.r) {
           w.hit.add(e.id);
-          this.damageEnemy(e, w.dmg, "#ffd166", 16);
-          const resist =
-            isBossEnemy(e.type) || e.type === "nuno" ? 0.3 : 1;
-          e.kx += (dx / d) * w.knock * resist;
-          e.ky += (dy / d) * w.knock * resist;
+          if (w.burn && w.dmg > 0) this.applyBurn(e, w.dmg * 0.12 + 1, w.burn);
+          if (w.slow !== undefined) this.applySlow(e, 1 - w.slow, w.slowT ?? 2);
+          if (w.stun !== undefined) this.applyStun(e, w.stun);
+          this.damageEnemy(e, w.dmg, col, 16);
+          const resist = e.isBoss || e.arch === "tank" || e.type === "nuno" ? 0.25 : 1;
+          if (!e.dead) {
+            e.kx += (dx / d) * w.knock * resist;
+            e.ky += (dy / d) * w.knock * resist;
+          }
         }
       }
       if (w.life <= 0) this.waves.splice(i, 1);
@@ -1528,8 +2979,29 @@ export class AnitoEngine {
   }
 
   private updateShots(dt: number) {
+    const p = this.player;
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const sh = this.shots[i];
+      if (sh.boomerang) {
+        const sp = Math.hypot(sh.vx, sh.vy) || 500;
+        sh.traveled = (sh.traveled ?? 0) + sp * dt;
+        if (sh.outbound && (sh.traveled ?? 0) >= (sh.maxDist ?? 260)) {
+          sh.outbound = false;
+        }
+        if (!sh.outbound) {
+          const dx = p.x - sh.x;
+          const dy = p.y - sh.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const targetSp = Math.max(460, sp);
+          const k = 1 - Math.exp(-dt * 4.5);
+          sh.vx = lerp(sh.vx, (dx / d) * targetSp, k);
+          sh.vy = lerp(sh.vy, (dy / d) * targetSp, k);
+          if (d < 28) sh.life = 0;
+        }
+        sh.angle += dt * 17;
+      } else {
+        sh.angle = Math.atan2(sh.vy, sh.vx);
+      }
       sh.x += sh.vx * dt;
       sh.y += sh.vy * dt;
       sh.life -= dt;
@@ -1547,20 +3019,9 @@ export class AnitoEngine {
           const rr2 = e.r + sh.r;
           if (dx * dx + dy * dy < rr2 * rr2) {
             sh.hit.add(e.id);
-            this.damageEnemy(e, sh.dmg, "#ffe9b0", 13);
-            this.spawnBurst(
-              sh.x,
-              sh.y,
-              3,
-              ["#ffe9b0", "#ffd166"],
-              40,
-              140,
-              0.15,
-              0.3,
-              1.5,
-              2.8,
-              true,
-            );
+            const col = sh.color ?? "#ffe9b0";
+            this.damageEnemy(e, sh.dmg, col, 13);
+            this.spawnBurst(sh.x, sh.y, 3, [col, "#fff3d6"], 40, 140, 0.15, 0.3, 1.5, 2.8, true);
             this.sfx.play("hit");
             sh.pierce -= 1;
             if (sh.pierce < 0) {
@@ -1584,6 +3045,45 @@ export class AnitoEngine {
       if (e.touchCd > 0) e.touchCd -= dt;
       e.anim += dt;
 
+      // Status effects: slow, stun, burn
+      const fx = e.fx;
+      if (fx.slowT > 0) {
+        fx.slowT -= dt;
+        if (fx.slowT <= 0) {
+          fx.slowT = 0;
+          fx.slowMul = 1;
+        }
+      } else {
+        fx.slowMul = 1;
+      }
+      if (fx.stunT > 0) fx.stunT -= dt;
+      if (fx.burnT > 0) {
+        fx.burnT -= dt;
+        fx.burnTick -= dt;
+        if (fx.burnTick <= 0) {
+          fx.burnTick = 0.45;
+          this.damageEnemy(e, fx.burnDps * 0.45, "#ffa24d", 11, {
+            noCrit: true,
+            quiet: true,
+          });
+          if (e.dead) continue;
+          if (Math.random() < 0.5) {
+            this.addParticle({
+              x: e.x + rand(-6, 6),
+              y: e.y - rand(0, e.r),
+              vx: rand(-10, 10),
+              vy: rand(-46, -18),
+              life: rand(0.25, 0.45),
+              size: rand(1.8, 3.2),
+              color: "#ffb347",
+              glow: true,
+              drag: 1.2,
+            });
+          }
+        }
+      }
+      e.speed = e.baseSpeed * (fx.slowT > 0 ? fx.slowMul : 1);
+
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -1592,7 +3092,9 @@ export class AnitoEngine {
       let mvx = 0;
       let mvy = 0;
 
-      switch (e.type) {
+      if (fx.stunT > 0) {
+        // Stunned creatures cannot act this frame.
+      } else switch (e.type) {
         case "tiyanak": {
           const wob = Math.sin(e.anim * 4 + e.seed * 9) * 0.45;
           const cs = Math.cos(wob);
@@ -1918,6 +3420,12 @@ export class AnitoEngine {
           }
           break;
         }
+        default: {
+          const res = this.runArchetypeAI(e, dt, ux, uy, d, dx, dy);
+          mvx = res.mvx;
+          mvy = res.mvy;
+          break;
+        }
       }
 
       e.x += (mvx + e.kx) * dt;
@@ -1929,17 +3437,23 @@ export class AnitoEngine {
       e.x = clamp(e.x, min, WORLD.w - min);
       e.y = clamp(e.y, min, WORLD.h - min);
 
-      if (!this.ending && e.touchCd <= 0) {
+      if (
+        !this.ending &&
+        e.touchCd <= 0 &&
+        e.state !== "hidden" &&
+        fx.stunT <= 0
+      ) {
         const cdx = e.x - p.x;
         const cdy = e.y - p.y;
         const rr2 = e.r + p.r * 0.72;
         if (cdx * cdx + cdy * cdy < rr2 * rr2) {
           const bonus =
-            (e.type === "tikbalang" || e.type === "haring_tikbalang") &&
+            (e.arch === "charger" || e.type === "tikbalang" ||
+              e.type === "haring_tikbalang") &&
             e.state === "charge"
               ? 5
               : 0;
-          this.damagePlayer(e.dmg + bonus);
+          this.damagePlayer(e.dmg + bonus, e);
           e.touchCd = 0.8;
         }
       }
@@ -1949,21 +3463,467 @@ export class AnitoEngine {
     }
   }
 
+  /* ---------------------------------------------------------------- */
+  /*  ARCHETYPE AI (shared by expanded folklore creatures)            */
+  /* ---------------------------------------------------------------- */
+
+  private shotKindFor(type: EnemyId): EShotKind {
+    const h = hashId(type);
+    const v = ENEMIES[type]?.visual;
+    if (v) {
+      const p = v.primary.toLowerCase();
+      const r = parseInt(p.slice(1, 3), 16) || 0;
+      const g = parseInt(p.slice(3, 5), 16) || 0;
+      const b = parseInt(p.slice(5, 7), 16) || 0;
+      if (b > r * 1.25 && b > g) return h % 2 === 0 ? "ice" : "water";
+      if (r > g * 1.5 && r > b * 1.5) return h % 2 === 0 ? "fire" : "blood";
+      if (g > r * 1.15 && g > b * 1.05) return h % 2 === 0 ? "venom" : "curse";
+    }
+    const kinds: EShotKind[] = ["venom", "ice", "water", "fire", "shadow", "curse", "blood"];
+    return kinds[h % kinds.length];
+  }
+
+  private fireEnemyBurst(
+    e: Enemy,
+    n: number,
+    base: number,
+    speed: number,
+    dmg: number,
+    spread: number,
+    kind: EShotKind,
+  ) {
+    const vis = ENEMIES[e.type]?.visual;
+    for (let k = 0; k < n; k++) {
+      let a: number;
+      if (n === 1) a = base + rand(-0.05, 0.05);
+      else if (spread > 0)
+        a = base + (k - (n - 1) / 2) * spread + rand(-0.03, 0.03);
+      else a = base + (k * TAU) / n + rand(-0.04, 0.04);
+      const off = Math.min(e.r * 0.7, 46);
+      this.eshots.push({
+        x: e.x + Math.cos(a) * off,
+        y: e.y + Math.sin(a) * off - 4,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        r: n > 3 ? 9 : 7,
+        dmg: Math.max(1, Math.round(dmg)),
+        life: 5.2,
+        kind,
+        anim: rand(0, TAU),
+        color: vis?.accent,
+      });
+    }
+  }
+
+  private runArchetypeAI(
+    e: Enemy,
+    dt: number,
+    ux: number,
+    uy: number,
+    d: number,
+    dx: number,
+    dy: number,
+  ): { mvx: number; mvy: number } {
+    let mvx = 0;
+    let mvy = 0;
+    const h = hashId(e.type);
+    const arch = e.arch;
+    const p = this.player;
+    const speed = e.speed;
+    switch (arch) {
+      case "chaser":
+        mvx = ux * speed;
+        mvy = uy * speed;
+        break;
+      case "swarmer": {
+        const wob = Math.sin(e.anim * 6 + e.seed * 11) * 0.62;
+        const cs = Math.cos(wob);
+        const sn = Math.sin(wob);
+        mvx = (ux * cs - uy * sn) * speed;
+        mvy = (ux * sn + uy * cs) * speed;
+        break;
+      }
+      case "dasher": {
+        const dashSpeed = 560;
+        const dashTime = 0.28;
+        const dashRange = 330;
+        const restCd = 1.9 + (h % 5) * 0.08;
+        if (e.state === "windup") {
+          e.timer -= dt;
+          if (e.timer <= 0) {
+            e.state = "dash";
+            e.timer = dashTime;
+            e.dashX = ux;
+            e.dashY = uy;
+            this.sfx.play("dash");
+          }
+        } else if (e.state === "dash") {
+          e.timer -= dt;
+          mvx = e.dashX * dashSpeed;
+          mvy = e.dashY * dashSpeed;
+          if (e.timer <= 0) {
+            e.state = "walk";
+            e.cd = restCd;
+          }
+        } else {
+          mvx = ux * speed;
+          mvy = uy * speed;
+          e.cd -= dt;
+          if (e.cd <= 0 && d < dashRange && !this.ending) {
+            e.state = "windup";
+            e.timer = 0.32;
+            this.sfx.creature(e.type);
+          }
+        }
+        break;
+      }
+      case "charger": {
+        if (e.state === "windup") {
+          e.timer -= dt;
+          if (e.timer <= 0) {
+            e.state = "charge";
+            e.timer = 0.5;
+            this.sfx.play("charge");
+          }
+        } else if (e.state === "charge") {
+          e.timer -= dt;
+          mvx = e.dashX * 680;
+          mvy = e.dashY * 680;
+          if (e.timer <= 0) {
+            e.state = "walk";
+            e.cd = 2.5;
+          }
+        } else {
+          mvx = ux * speed;
+          mvy = uy * speed;
+          e.cd -= dt;
+          if (e.cd <= 0 && d < 450 && !this.ending) {
+            e.state = "windup";
+            e.timer = 0.68;
+            e.dashX = ux;
+            e.dashY = uy;
+            this.sfx.creature(e.type);
+          }
+        }
+        break;
+      }
+      case "shooter": {
+        const preferred = 240 + e.seed * 90;
+        if (d > preferred + 40) {
+          mvx = ux * speed;
+          mvy = uy * speed;
+        } else if (d < preferred - 60) {
+          mvx = -ux * speed;
+          mvy = -uy * speed;
+        } else {
+          const dir = e.seed > 0.5 ? 1 : -1;
+          mvx = -uy * speed * 0.75 * dir;
+          mvy = ux * speed * 0.75 * dir;
+        }
+        e.cd -= dt;
+        if (e.cd <= 0 && d < 720 && !this.ending) {
+          e.cd = rand(2.3, 3.1);
+          this.sfx.creature(e.type);
+          this.fireEnemyBurst(e, 1, Math.atan2(dy, dx), 235, e.dmg, 0, this.shotKindFor(e.type));
+        }
+        break;
+      }
+      case "caster": {
+        const preferred = 255 + e.seed * 70;
+        if (d > preferred + 40) {
+          mvx = ux * speed;
+          mvy = uy * speed;
+        } else if (d < preferred - 60) {
+          mvx = -ux * speed;
+          mvy = -uy * speed;
+        } else {
+          const dir = e.seed > 0.5 ? 1 : -1;
+          mvx = -uy * speed * 0.8 * dir;
+          mvy = ux * speed * 0.8 * dir;
+        }
+        e.cd -= dt;
+        e.cd2 -= dt;
+        if (e.cd2 <= 0 && d < 140 && !this.ending) {
+          e.cd2 = 4.5;
+          const a = rand(0, TAU);
+          const R = 250;
+          const vis = ENEMIES[e.type]?.visual;
+          this.spawnBurst(
+            e.x,
+            e.y,
+            10,
+            [vis?.accent ?? "#9dffb0", "#1a1420"],
+            30,
+            130,
+            0.2,
+            0.45,
+            2,
+            4,
+            true,
+          );
+          e.x = clamp(p.x + Math.cos(a) * R, WORLD.pad + 40, WORLD.w - WORLD.pad - 40);
+          e.y = clamp(p.y + Math.sin(a) * R, WORLD.pad + 40, WORLD.h - WORLD.pad - 40);
+          this.sfx.play("dash");
+        }
+        if (e.cd <= 0 && d < 720 && !this.ending) {
+          e.cd = rand(2.6, 3.4);
+          this.sfx.creature(e.type);
+          this.sfx.play("curse");
+          this.fireEnemyBurst(e, 3, Math.atan2(dy, dx), 205, e.dmg, 0.22, this.shotKindFor(e.type));
+        }
+        break;
+      }
+      case "summoner": {
+        const preferred = 290;
+        if (d > preferred + 50) {
+          mvx = ux * speed;
+          mvy = uy * speed;
+        } else if (d < preferred - 80) {
+          mvx = -ux * speed;
+          mvy = -uy * speed;
+        } else {
+          const dir = e.seed > 0.5 ? 1 : -1;
+          mvx = -uy * speed * 0.7 * dir;
+          mvy = ux * speed * 0.7 * dir;
+        }
+        e.cd -= dt;
+        e.cd2 -= dt;
+        if (e.cd2 <= 0 && !this.ending && d < 620) {
+          e.cd2 = rand(2.9, 3.8);
+          this.fireEnemyBurst(e, 1, Math.atan2(dy, dx), 220, e.dmg * 0.8, 0, this.shotKindFor(e.type));
+        }
+        if (e.cd <= 0 && !this.ending && this.enemies.length < MAX_ENEMIES - 4) {
+          e.cd = 7.2;
+          const pool = ["impakto", "tiyanak", "duwende", "tiktik", "kikik"];
+          const minion = pool[h % pool.length];
+          this.sfx.play("summon");
+          for (let k = 0; k < 3; k++) {
+            const a = rand(0, TAU);
+            const rr2 = rand(70, 120);
+            this.spawnEnemy(minion, e.x + Math.cos(a) * rr2, e.y + Math.sin(a) * rr2);
+          }
+          this.spawnBurst(e.x, e.y, 12, ["#b794ff", "#4a2a7a", "#ffe6a3"], 30, 150, 0.3, 0.6, 2, 5, true);
+        }
+        break;
+      }
+      case "tank": {
+        mvx = ux * speed;
+        mvy = uy * speed;
+        e.cd -= dt;
+        if (e.cd <= 0 && !this.ending) {
+          e.cd = 2.8;
+          if (d < 150) {
+            this.shake = Math.max(this.shake, 4);
+            this.sfx.play("gong");
+            this.spawnBurst(e.x, e.y + 10, 10, ["#8a7a5e", "#ffe6a3"], 30, 140, 0.25, 0.5, 2, 4, false);
+            if (d < 128) this.damagePlayer(e.dmg * 0.9, e);
+          }
+        }
+        break;
+      }
+      case "ambusher": {
+        if (e.state === "hidden") {
+          // Burrowed: rushes unseen beneath the earth, then erupts.
+          mvx = ux * speed * 1.5;
+          mvy = uy * speed * 1.5;
+          if (d < 105 && !this.ending) {
+            e.state = "walk";
+            e.cd = 3.4;
+            e.touchCd = 0.25;
+            this.sfx.creature(e.type);
+            this.spawnBurst(
+              e.x,
+              e.y,
+              16,
+              ["#6d604b", "#3d3427", ENEMIES[e.type]?.visual.accent ?? "#ffd166"],
+              60,
+              260,
+              0.3,
+              0.6,
+              2,
+              5,
+              true,
+            );
+            if (d < 85) this.damagePlayer(e.dmg * 1.1, e);
+            this.shake = Math.max(this.shake, 3);
+          }
+        } else {
+          mvx = ux * speed;
+          mvy = uy * speed;
+          e.cd -= dt;
+          if (e.cd <= 0) e.state = "hidden";
+        }
+        break;
+      }
+      case "flier": {
+        const dashSpeed = 540;
+        const dashTime = 0.32;
+        const dashRange = 330;
+        const restCd = 2.1 + (h % 4) * 0.1;
+        if (e.state === "windup") {
+          e.timer -= dt;
+          if (e.timer <= 0) {
+            e.state = "dash";
+            e.timer = dashTime;
+            e.dashX = ux;
+            e.dashY = uy;
+            this.sfx.play("dash");
+          }
+        } else if (e.state === "dash") {
+          e.timer -= dt;
+          mvx = e.dashX * dashSpeed;
+          mvy = e.dashY * dashSpeed;
+          if (e.timer <= 0) {
+            e.state = "walk";
+            e.cd = restCd;
+          }
+        } else {
+          const preferred = 170 + e.seed * 60;
+          if (d > preferred + 40) {
+            mvx = ux * speed;
+            mvy = uy * speed;
+          } else {
+            const dir = e.seed > 0.5 ? 1 : -1;
+            mvx = -uy * speed * 0.85 * dir + ux * speed * 0.15;
+            mvy = ux * speed * 0.85 * dir + uy * speed * 0.15;
+          }
+          e.cd -= dt;
+          if (e.cd <= 0 && d < dashRange && !this.ending) {
+            e.state = "windup";
+            e.timer = 0.38;
+            this.sfx.creature(e.type);
+          }
+        }
+        break;
+      }
+      case "orbiter": {
+        e.orbitPhase += dt * (0.7 + e.seed * 0.6);
+        e.orbitR = 150 + e.seed * 55;
+        const tx = p.x + Math.cos(e.orbitPhase) * e.orbitR;
+        const ty = p.y + Math.sin(e.orbitPhase) * e.orbitR;
+        const ox = tx - e.x;
+        const oy = ty - e.y;
+        const od = Math.hypot(ox, oy) || 1;
+        mvx = (ox / od) * speed;
+        mvy = (oy / od) * speed;
+        e.cd -= dt;
+        if (e.cd <= 0 && d < 420 && !this.ending) {
+          e.cd = rand(3.2, 4.2);
+          this.fireEnemyBurst(e, 1, Math.atan2(dy, dx), 190, e.dmg * 0.8, 0, this.shotKindFor(e.type));
+        }
+        break;
+      }
+      case "boss":
+      default: {
+        if (e.state === "windup") {
+          e.timer -= dt;
+          if (e.timer <= 0) {
+            e.state = "charge";
+            e.timer = 0.52;
+            this.sfx.play("dash");
+          }
+        } else if (e.state === "charge") {
+          e.timer -= dt;
+          mvx = e.dashX * 740;
+          mvy = e.dashY * 740;
+          if (e.timer <= 0) {
+            e.state = "walk";
+            e.cd3 = 6.2;
+          }
+        } else {
+          const enraged = e.hp < e.maxHp * 0.5;
+          mvx = ux * speed * (enraged ? 1.15 : 1);
+          mvy = uy * speed * (enraged ? 1.15 : 1);
+          if (!this.ending) {
+            e.cd -= dt;
+            e.cd3 -= dt;
+            if (e.cd3 <= 0 && d < 560) {
+              e.state = "windup";
+              e.timer = 0.62;
+              e.dashX = ux;
+              e.dashY = uy;
+              e.cd3 = 99;
+              this.sfx.creature(e.type);
+              this.sfx.play("charge");
+            }
+            if (e.cd <= 0) {
+              this.sfx.creature(e.type);
+              if (e.cd2 === 0) {
+                const n = enraged ? 16 : 11;
+                this.fireEnemyBurst(e, n, e.anim * 0.4, 215, e.dmg * 0.55, 0, this.shotKindFor(e.type));
+                e.cd2 = 1;
+                e.cd = enraged ? 3.6 : 4.6;
+                this.sfx.play(this.shotKindFor(e.type) === "thunder" ? "thunder" : "curse");
+              } else if (e.cd2 === 1) {
+                if (this.enemies.length < MAX_ENEMIES - 6) {
+                  const pool = ["impakto", "tiyanak", "tiktik", "duwende", "kikik"];
+                  const minion = pool[h % pool.length];
+                  this.sfx.play("summon");
+                  for (let k = 0; k < (enraged ? 4 : 3); k++) {
+                    const a = rand(0, TAU);
+                    const rr2 = rand(80, 132);
+                    this.spawnEnemy(minion, e.x + Math.cos(a) * rr2, e.y + Math.sin(a) * rr2);
+                  }
+                }
+                e.cd2 = 2;
+                e.cd = enraged ? 4.0 : 5.0;
+              } else if (e.cd2 === 2) {
+                if (d < 620) {
+                  e.state = "windup";
+                  e.timer = 0.62;
+                  e.dashX = ux;
+                  e.dashY = uy;
+                  e.cd3 = 99;
+                  this.sfx.play("charge");
+                  e.cd2 = 0;
+                  e.cd = 4.4;
+                } else {
+                  e.cd2 = 0;
+                  e.cd = 1.1;
+                }
+              }
+            }
+            if (Math.random() < dt * 5) {
+              const vis = ENEMIES[e.type]?.visual;
+              this.addParticle({
+                x: e.x + rand(-e.r, e.r),
+                y: e.y + rand(-e.r * 0.8, e.r * 0.4),
+                vx: rand(-22, 22),
+                vy: rand(-52, -18),
+                life: rand(0.3, 0.6),
+                size: rand(2, 4.2),
+                color: pick([vis?.accent ?? "#ffd166", vis?.primary ?? "#ff8a3d", "#fff6d6"]),
+                glow: true,
+                drag: 1,
+              });
+            }
+          }
+        }
+        break;
+      }
+    }
+    return { mvx, mvy };
+  }
+
   private separateEnemies() {
     const list = this.enemies;
     const n = list.length;
     const skip = (e: Enemy) => {
-      if (e.dead || isBossEnemy(e.type)) return true;
-      if (e.type === "manananggal" || e.type === "mangkukulam") return true;
+      if (e.dead || e.isBoss) return true;
       if (
-        (e.type === "sigbin" || e.type === "aswang") &&
-        (e.state === "dash" || e.state === "windup")
+        e.arch === "shooter" ||
+        e.arch === "caster" ||
+        e.arch === "flier" ||
+        e.arch === "orbiter" ||
+        e.arch === "ambusher"
       ) {
         return true;
       }
       if (
-        e.type === "tikbalang" &&
-        (e.state === "charge" || e.state === "windup")
+        e.state === "dash" ||
+        e.state === "windup" ||
+        e.state === "charge" ||
+        e.state === "hidden"
       ) {
         return true;
       }
@@ -1995,6 +3955,17 @@ export class AnitoEngine {
 
   private updateEShots(dt: number) {
     const p = this.player;
+    const hitColors: Record<EShotKind, string[]> = {
+      blood: ["#ff4d6d", "#b91c4b"],
+      smoke: ["#6d604b", "#8a7a5e"],
+      curse: ["#8dff9a", "#2fc25a"],
+      thunder: ["#ffe6a3", "#ffd166"],
+      venom: ["#b6ff5a", "#4d9a2a"],
+      ice: ["#a7e8ff", "#5fb8e8"],
+      water: ["#6fd8ff", "#2a7ab8"],
+      fire: ["#ffb05c", "#ff5a2a"],
+      shadow: ["#c084fc", "#4a2a7a"],
+    };
     for (let i = this.eshots.length - 1; i >= 0; i--) {
       const s = this.eshots[i];
       s.x += s.vx * dt;
@@ -2013,17 +3984,11 @@ export class AnitoEngine {
         const rr2 = s.r + p.r * 0.7;
         if (dx * dx + dy * dy < rr2 * rr2) {
           this.damagePlayer(s.dmg);
-          const hitColors: Record<EShot["kind"], string[]> = {
-            blood: ["#ff4d6d", "#b91c4b"],
-            smoke: ["#6d604b", "#8a7a5e"],
-            curse: ["#8dff9a", "#2fc25a"],
-            thunder: ["#ffe6a3", "#ffd166"],
-          };
           this.spawnBurst(
             s.x,
             s.y,
             5,
-            hitColors[s.kind],
+            hitColors[s.kind] ?? ["#ffd166", "#fff3d6"],
             40,
             150,
             0.2,
@@ -2070,8 +4035,15 @@ export class AnitoEngine {
       g.y += g.vy * dt;
       if (g.pulled && d2 < (p.r + 12) * (p.r + 12)) {
         g.dead = true;
-        this.addXp(g.xp);
-        this.sfx.gemPickup();
+        if (g.kind === "gold" && g.gold) {
+          const gain = Math.max(1, Math.round(g.gold * (this.bonuses.goldMul ?? 1)));
+          this.goldCollected += gain;
+          this.addText(g.x, g.y - 10, `+${gain}`, "#ffe6a3", 12);
+          this.sfx.play("pickup");
+        } else {
+          this.addXp(g.xp);
+          this.sfx.gemPickup();
+        }
         this.addParticle({
           x: g.x,
           y: g.y - 4,
@@ -2079,7 +4051,7 @@ export class AnitoEngine {
           vy: rand(-50, -20),
           life: 0.3,
           size: 2.4,
-          color: "#ffd166",
+          color: g.kind === "gold" ? "#ffe6a3" : "#ffd166",
           glow: true,
           drag: 2,
         });
@@ -2173,7 +4145,7 @@ export class AnitoEngine {
     }
     const bossAlive = this.bossId !== null;
     const interval =
-      Math.max(0.22, 0.85 - this.time * 0.0026) * (bossAlive ? 1.5 : 1);
+      Math.max(0.24, 1.15 - this.time * 0.0031) * (bossAlive ? 1.5 : 1);
     this.spawnTimer = interval * rand(0.8, 1.2);
     const batch = 1 + Math.min(2, Math.floor(this.time / 70));
     for (let k = 0; k < batch; k++) {
@@ -2185,26 +4157,28 @@ export class AnitoEngine {
   }
 
   private rollEnemyType(): EnemyId {
+    const map = MAPS[this.mapId];
     const t = this.time;
     const weights: [EnemyId, number][] = [];
-    if (this.mapId === "baryo") {
-      weights.push(["tiyanak", 10]);
-      if (t >= 16) weights.push(["sigbin", Math.min(7, 2 + t * 0.03)]);
-      if (t >= 45) {
-        weights.push(["manananggal", Math.min(4.5, 1 + (t - 45) * 0.025)]);
-      }
-      if (t >= 75) {
-        weights.push(["tikbalang", Math.min(2.4, 0.8 + (t - 75) * 0.012)]);
-      }
-    } else {
-      weights.push(["duwende", 10]);
-      if (t >= 14) weights.push(["aswang", Math.min(7, 2 + t * 0.03)]);
-      if (t >= 36) {
-        weights.push(["mangkukulam", Math.min(4.2, 1 + (t - 36) * 0.025)]);
-      }
-      if (t >= 58) weights.push(["nuno", Math.min(3.4, 0.8 + (t - 58) * 0.015)]);
-      if (t >= 95) {
-        weights.push(["tikbalang", Math.min(1.8, 0.6 + (t - 95) * 0.01)]);
+    const basePool: Record<MapId, EnemyId[]> = {
+      baryo: ["tiyanak"],
+      gubat: ["duwende"],
+      dagat: ["kataw", "tiktik"],
+      bundok: ["kaibaan", "kikik"],
+      latian: ["aswang_pusa", "tiyanak"],
+      lungsod: ["tiktik", "impakto"],
+    };
+    for (const id of basePool[this.mapId] ?? ["tiyanak"]) {
+      if (ENEMIES[id]) weights.push([id, 5]);
+    }
+    for (const w of map.waves) {
+      if (t < w.t) continue;
+      for (const [id, n] of Object.entries(w.enemies)) {
+        if (!ENEMIES[id] || isBossEnemy(id)) continue;
+        const weight = Math.min(6, 1.4 + (n ?? 1) * 0.28);
+        const found = weights.find(([wid]) => wid === id);
+        if (found) found[1] = Math.max(found[1], weight);
+        else weights.push([id, weight]);
       }
     }
     let total = 0;
@@ -2214,7 +4188,7 @@ export class AnitoEngine {
       r -= w;
       if (r <= 0) return type;
     }
-    return weights[0][0];
+    return weights[0]?.[0] ?? "tiyanak";
   }
 
   private spawnRingPos(angle: number): { x: number; y: number } {
@@ -2254,13 +4228,31 @@ export class AnitoEngine {
     y: number,
     hpMul = 1,
   ): Enemy {
-    const def = ENEMIES[type];
-    const isBoss = isBossEnemy(type);
-    const scale = isBoss ? hpMul : 1 + this.time * 0.005;
+    const realType = ENEMIES[type] ? type : "tiyanak";
+    const def = ENEMIES[realType];
+    const isBoss = def.boss === true;
+    const scale = isBoss ? hpMul : 1 + this.time * 0.0045;
     const hp = Math.round(def.hp * scale);
+    const arch: EnemyArch = def.arch;
+    let cd = 0;
+    if (arch === "shooter") cd = rand(1.0, 2.2);
+    else if (arch === "caster") cd = rand(1.4, 2.4);
+    else if (arch === "summoner") cd = rand(2.4, 3.2);
+    else if (arch === "dasher" || arch === "flier") cd = rand(0.5, 1.5);
+    else if (arch === "charger") cd = rand(0.9, 1.8);
+    else if (arch === "tank") cd = rand(1.2, 2.0);
+    else if (arch === "orbiter") cd = rand(1.8, 2.8);
+    else if (arch === "boss") cd = 2.5;
+    // Legacy enemies keep their tuned initial timers.
+    if (realType === "manananggal") cd = rand(1.2, 2.4);
+    if (realType === "sigbin") cd = rand(0.5, 1.5);
+    if (realType === "tikbalang" || realType === "aswang") cd = rand(0.9, 1.8);
+    if (realType === "mangkukulam") cd = rand(1.4, 2.4);
+    if (realType === "kapre" || realType === "haring_tikbalang") cd = 2.5;
     const e: Enemy = {
       id: this.nextId++,
-      type,
+      type: realType,
+      arch,
       x: clamp(x, WORLD.pad + def.r + 8, WORLD.w - WORLD.pad - def.r - 8),
       y: clamp(y, WORLD.pad + def.r + 8, WORLD.h - WORLD.pad - def.r - 8),
       kx: 0,
@@ -2269,39 +4261,34 @@ export class AnitoEngine {
       maxHp: hp,
       r: def.r,
       speed: def.speed,
+      baseSpeed: def.speed,
       dmg: isBoss
         ? def.dmg
-        : Math.round(def.dmg * (1 + this.time * 0.0015)),
+        : Math.round(def.dmg * (1 + this.time * 0.0012)),
       xp: def.xp,
       flash: 0,
       touchCd: 0,
       anim: Math.random() * 10,
       seed: Math.random(),
       dead: false,
-      state: "walk",
+      state: arch === "ambusher" ? "hidden" : "walk",
       timer: 0,
-      cd:
-        type === "manananggal"
-          ? rand(1.2, 2.4)
-          : type === "sigbin"
-            ? rand(0.5, 1.5)
-            : type === "tikbalang" || type === "aswang"
-              ? rand(0.9, 1.8)
-              : type === "mangkukulam"
-                ? rand(1.4, 2.4)
-                : type === "kapre" || type === "haring_tikbalang"
-                  ? 2.5
-                  : 0,
-      cd2: isBoss ? 1 : 0,
-      cd3: type === "haring_tikbalang" ? 3.2 : 0,
+      cd,
+      cd2: realType === "kapre" || realType === "haring_tikbalang" ? 1 : 0,
+      cd3: realType === "haring_tikbalang" ? 3.2 : isBoss ? 4.2 : 0,
       dashX: 0,
       dashY: 0,
+      fx: { slowT: 0, slowMul: 1, stunT: 0, burnT: 0, burnTick: 0, burnDps: 0 },
+      orbitPhase: Math.random() * TAU,
+      orbitR: 160 + Math.random() * 60,
+      emergeT: 0,
+      isBoss,
     };
     this.enemies.push(e);
     if (isBoss) {
       this.bossId = e.id;
     } else if (Math.random() < 0.14) {
-      this.sfx.creature(type);
+      this.sfx.creature(e.type);
     }
     return e;
   }
@@ -2323,16 +4310,33 @@ export class AnitoEngine {
       this.shake = 16;
       this.sfx.play("boss");
       this.sfx.creature(bossType);
-      if (bossType === "haring_tikbalang") this.sfx.play("thunder");
+      const bdef = ENEMIES[bossType];
+      if (
+        bossType === "haring_tikbalang" ||
+        bdef?.arch === "boss" &&
+          (String(bdef?.loreL?.en ?? "").toLowerCase().includes("thunder") ||
+            String(bdef?.loreL?.en ?? "").toLowerCase().includes("storm") ||
+            String(bdef?.loreL?.en ?? "").toLowerCase().includes("lightning"))
+      ) {
+        this.sfx.play("thunder");
+      }
       this.sfx.setMusicScene("boss");
-      const bossId = bossType as BossId;
-      const introLine = loc(BOSS_VOICE[bossId].intro, this.lang);
-      this.sfx.voiceBoss(bossId, "intro", this.lang);
-      this.cb.onVoice?.(introLine, "boss");
+      const voiced = VOICED_BOSSES.has(bossType);
+      if (voiced && BOSS_VOICE[bossType]) {
+        const introLine = loc(BOSS_VOICE[bossType].intro, this.lang);
+        this.sfx.voiceBoss(bossType, "intro", this.lang);
+        this.cb.onVoice?.(introLine, "boss");
+      } else {
+        const intro = bossIntroFor(bossType, this.lang);
+        this.cb.onVoice?.(
+          `${loc(intro.nameL, this.lang)} — ${loc(intro.subL, this.lang)}`,
+          "boss",
+        );
+      }
       const token = this.runToken;
-      const tauntMs = Math.round(
-        (BOSS_TAUNT_SECONDS[bossId][this.lang] + 0.25) * 1000,
-      );
+      const tauntMs = voiced
+        ? Math.round(((BOSS_TAUNT_SECONDS[bossType]?.[this.lang] ?? 2.6) + 0.25) * 1000)
+        : 1300;
       // Let the boss finish its taunt, then the hero answers with a battle cry.
       window.setTimeout(() => {
         if (
@@ -2390,27 +4394,63 @@ export class AnitoEngine {
   /*  COMBAT                                                          */
   /* ---------------------------------------------------------------- */
 
-  private damageEnemy(e: Enemy, raw: number, color: string, size: number) {
+  private damageEnemy(
+    e: Enemy,
+    raw: number,
+    color: string,
+    size: number,
+    opts?: { noCrit?: boolean; quiet?: boolean },
+  ) {
     if (e.dead) return;
-    const dmg = Math.max(1, Math.round(raw));
+    let dmg = Math.max(1, Math.round(raw));
+    let crit = false;
+    if (!opts?.noCrit && Math.random() < this.player.critChance) {
+      crit = true;
+      dmg = Math.round(dmg * this.player.critMul);
+    }
     e.hp -= dmg;
     e.flash = 0.09;
     this.damageDealt += dmg;
+    if (dmg > this.topHit) this.topHit = dmg;
+    const big = e.isBoss || e.arch === "tank";
     this.addText(
       e.x + rand(-7, 7),
       e.y - e.r - 4,
-      String(dmg),
-      color,
-      e.type === "kapre" ? 20 : size,
+      crit ? `${dmg}!` : String(dmg),
+      crit ? "#ffe14d" : color,
+      crit ? size + 6 : big ? Math.max(size, 19) : size,
     );
-    if (
-      e.type === "nuno" ||
-      e.type === "kapre" ||
-      e.type === "haring_tikbalang"
-    ) {
-      this.sfx.play("hitArmor");
+    if (crit) this.sfx.play("crit");
+    if (big && !opts?.quiet) this.sfx.play("hitArmor");
+    if (!opts?.quiet && this.player.lifesteal > 0 && this.player.hp > 0) {
+      const heal = dmg * this.player.lifesteal;
+      if (heal > 0.4) {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      }
     }
     if (e.hp <= 0) this.killEnemy(e);
+  }
+
+  /** Drop loot coins (credited to the run's gold total). */
+  private dropCoins(x: number, y: number, amount: number) {
+    const coins = Math.min(5, Math.max(1, Math.ceil(amount / 4)));
+    for (let i = 0; i < coins; i++) {
+      const a = rand(0, TAU);
+      const sp = rand(40, 120);
+      this.gems.push({
+        x: x + rand(-8, 8),
+        y: y + rand(-8, 8),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        xp: 0,
+        r: 5,
+        age: rand(0, 1),
+        pulled: false,
+        dead: false,
+        gold: Math.max(1, Math.round(amount / coins)),
+        kind: "gold",
+      });
+    }
   }
 
   private dropGems(x: number, y: number, xp: number) {
@@ -2435,18 +4475,27 @@ export class AnitoEngine {
   private killEnemy(e: Enemy, drop = true) {
     if (e.dead) return;
     e.dead = true;
+    this.enemyKills[e.type] = (this.enemyKills[e.type] ?? 0) + 1;
+    const def = ENEMIES[e.type];
+    const vis = def?.visual;
+    const visColors = vis
+      ? [vis.primary, vis.secondary, vis.accent]
+      : ["#ffd166", "#ff8a3d", "#fff0b8"];
 
-    if (isBossEnemy(e.type)) {
-      const bossType = e.type as BossId;
+    if (e.isBoss) {
+      const bossType = e.type;
       this.lastBossType = bossType;
-      this.bossId = null;
-      this.bossEnraged = false;
+      if (this.bossId === e.id) {
+        this.bossId = null;
+        this.bossEnraged = false;
+      }
+      this.bossesDefeated.push(bossType);
       this.kills += 1;
       this.spawnBurst(
         e.x,
         e.y,
         70,
-        ["#ffd166", "#ff8a3d", "#fff0b8", "#6b5a45"],
+        [...visColors, "#ffd166", "#fff0b8"],
         80,
         520,
         0.5,
@@ -2459,9 +4508,31 @@ export class AnitoEngine {
       this.sfx.play("victory");
       this.sfx.deathCry(bossType);
       if (bossType === "haring_tikbalang") this.sfx.play("thunder");
-      const deathLine = loc(BOSS_VOICE[bossType].death, this.lang);
-      this.sfx.voiceBoss(bossType, "death", this.lang);
+      if (VOICED_BOSSES.has(bossType) && BOSS_VOICE[bossType]) {
+        this.sfx.voiceBoss(bossType, "death", this.lang);
+      }
+      const deathLine = loc(bossDeathLine(bossType, this.lang), this.lang);
       this.cb.onVoice?.(deathLine, "boss");
+      this.player.ultCharge = Math.min(1, this.player.ultCharge + 0.12);
+      if (drop) {
+        this.dropGems(e.x, e.y, e.xp);
+        this.dropGems(e.x, e.y, 12);
+        const g = Math.round(28 + e.maxHp * 0.012 + this.time * 0.05);
+        this.dropCoins(e.x, e.y, g);
+        this.spawnBurst(
+          e.x,
+          e.y,
+          22,
+          ["#ffd166", "#fff0b8", "#ffe6a3"],
+          50,
+          260,
+          0.4,
+          0.9,
+          2,
+          5,
+          true,
+        );
+      }
       if (this.mode === "story") {
         this.bossesPending = Math.max(0, this.bossesPending - 1);
         if (this.bossesPending <= 0) {
@@ -2469,7 +4540,7 @@ export class AnitoEngine {
           return;
         }
         // More boss events remain in this chapter
-        this.sfx.setMusicScene(this.mapId === "gubat" ? "gubat" : "baryo");
+        this.sfx.setMusicScene(mapMusicScene(this.mapId));
         this.banner = {
           text: loc(BOSS_DOWN.titleL, this.lang),
           sub: loc(BOSS_DOWN.subL, this.lang),
@@ -2477,11 +4548,10 @@ export class AnitoEngine {
           max: 2.8,
         };
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + 25);
-        if (drop) this.dropGems(e.x, e.y, e.xp);
         return;
       }
-      // Endless: bosses drop a big shower of embers and keep the night going
-      this.sfx.setMusicScene(this.mapId === "gubat" ? "gubat" : "baryo");
+      // Endless: bosses drop loot and keep the night going
+      this.sfx.setMusicScene(mapMusicScene(this.mapId));
       this.banner = {
         text: loc(BOSS_DOWN.titleL, this.lang),
         sub: loc(BOSS_DOWN.subL, this.lang),
@@ -2489,60 +4559,97 @@ export class AnitoEngine {
         max: 2.8,
       };
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
-      if (drop) this.dropGems(e.x, e.y, e.xp);
-      // little bonus embers
-      if (drop) this.dropGems(e.x, e.y, 12);
       return;
     }
 
     this.kills += 1;
-    const colors: Record<EnemyId, string[]> = {
-      tiyanak: ["#3fe0c5", "#1e6a64", "#a7fff0"],
-      sigbin: ["#ff7a3d", "#7a2f22", "#ffd166"],
-      manananggal: ["#c084fc", "#5b2a7a", "#ff4d6d"],
-      tikbalang: ["#ffb020", "#6b4f24", "#ffe9b0"],
-      kapre: ["#ffd166", "#ff8a3d"],
-      duwende: ["#8ff27e", "#2f8a4a", "#d4ffc8"],
-      nuno: ["#8fd8ff", "#4a6a78", "#d4f2ff"],
-      aswang: ["#ff4d4d", "#7a1c1c", "#ffb3a8"],
-      mangkukulam: ["#7dff9b", "#2a5a36", "#d4ffc8"],
-      haring_tikbalang: ["#ffd166", "#ff9a2a", "#fff6d6"],
-    };
-    this.spawnBurst(
-      e.x,
-      e.y,
-      8,
-      colors[e.type],
-      50,
-      210,
-      0.25,
-      0.55,
-      2,
-      4.5,
-      true,
-    );
+    this.player.ultCharge = Math.min(1, this.player.ultCharge + 0.008);
+    this.spawnBurst(e.x, e.y, 8, visColors, 50, 210, 0.25, 0.55, 2, 4.5, true);
     this.sfx.play("kill");
     this.sfx.deathCry(e.type);
 
-    if (drop) this.dropGems(e.x, e.y, e.xp);
+    // Item trigger: heal on kill
+    if (this.itemTriggers.healOnKill > 0 && this.player.hp > 0) {
+      this.player.hp = Math.min(
+        this.player.maxHp,
+        this.player.hp + this.itemTriggers.healOnKill,
+      );
+    }
+    if (drop) {
+      this.dropGems(e.x, e.y, e.xp);
+      const loot = def?.loot;
+      if (loot?.goldChance && Math.random() < loot.goldChance) {
+        this.dropCoins(e.x, e.y, 1 + Math.floor(this.time / 40));
+      }
+    }
   }
 
-  private damagePlayer(raw: number) {
+  private damagePlayer(raw: number, source?: Enemy | null) {
     if (this.ending) return;
     const p = this.player;
     if (p.invuln > 0) return;
-    const dmg = Math.max(1, Math.round(raw * p.dmgTakenMul));
+    let dmg = Math.max(1, Math.round(raw * p.dmgTakenMul));
+    if (p.shield > 0) {
+      const absorbed = Math.min(p.shield, dmg);
+      p.shield -= absorbed;
+      dmg -= absorbed;
+      this.spawnBurst(
+        p.x,
+        p.y,
+        6,
+        [this.castColor, "#ffffff", "#a7e8ff"],
+        40,
+        160,
+        0.18,
+        0.36,
+        2,
+        4,
+        true,
+      );
+      if (dmg <= 0) {
+        p.invuln = 0.25;
+        this.sfx.play("shield");
+        return;
+      }
+      this.sfx.play("shield");
+    }
     p.hp -= dmg;
     p.invuln = 0.65;
     this.redFlash = 1;
     this.shake = Math.max(this.shake, 7);
     this.sfx.play("hurt");
+    // Thorns reflect a fraction of the blow back at the attacker
+    if (source && !source.dead && p.thorns > 0) {
+      this.damageEnemy(source, dmg * p.thorns, "#d4ffc8", 11, {
+        noCrit: true,
+        quiet: true,
+      });
+    }
+    // Item trigger: retaliatory nova when hurt
+    if (this.itemTriggers.novaOnHurt > 0 && this.itemNovaCd <= 0) {
+      this.itemNovaCd = 3;
+      this.waves.push({
+        x: p.x,
+        y: p.y,
+        r: 12,
+        maxR: 150,
+        dmg: this.itemTriggers.novaOnHurt * p.damageMul,
+        knock: 300,
+        life: 0.45,
+        maxLife: 0.45,
+        hit: new Set<number>(),
+        color: "#ffd166",
+        fromPlayer: true,
+      });
+      this.sfx.play("gong");
+    }
     if (p.hp <= 0) {
       if (this.reviveReady) {
         this.reviveReady = false;
         this.revived = true;
         p.hp = Math.ceil(p.maxHp * 0.5);
         p.invuln = 2.2;
+        p.shield = Math.max(p.shield, 0);
         this.redFlash = 0.6;
         this.shake = 12;
         this.banner = {
@@ -2638,8 +4745,8 @@ export class AnitoEngine {
     const token = this.runToken;
     const voiceKey: HeroVoiceKey = victory ? "victory" : "defeat";
     const deathSec =
-      victory && this.lastBossType
-        ? BOSS_DEATH_SECONDS[this.lastBossType][this.lang]
+      victory && this.lastBossType && VOICED_BOSSES.has(this.lastBossType)
+        ? BOSS_DEATH_SECONDS[this.lastBossType]?.[this.lang] ?? 0
         : 0;
     const voiceDelayMs = victory
       ? Math.max(400, deathSec * 1000 - VICTORY_BEAT_SECONDS * 1000 + 300)
@@ -2652,18 +4759,24 @@ export class AnitoEngine {
         this.sayHero(voiceKey);
       }
     }, voiceDelayMs);
+    const chapter = this.chapterId ? getChapterDef(this.chapterId) : undefined;
     const result: RunResult = {
       victory,
       mode: this.mode,
       mapId: this.mapId,
       characterId: this.charId,
       chapterId: this.chapterId,
+      regionId: chapter?.regionId,
       time: this.time,
       level: this.player.level,
       kills: this.kills,
       damageDealt: Math.round(this.damageDealt),
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level })),
       revived: this.revived,
+      enemyKills: { ...this.enemyKills },
+      bossesDefeated: [...this.bossesDefeated],
+      topHit: Math.round(this.topHit),
+      goldCollected: Math.round(this.goldCollected),
     };
     this.phase = victory ? "victory" : "gameover";
     this.emitHud();
@@ -2814,37 +4927,46 @@ export class AnitoEngine {
     const pl = this.passiveLevels;
     const ch = CHARACTERS[this.charId];
     const b = this.bonuses;
-    const has = (id: ItemId) => this.relics.has(id);
     p.damageMul =
       ch.damageMul *
       b.damageMul *
-      (has("anting") ? 1.1 : 1) *
-      (1 + 0.15 * pl.tapang);
+      (1 + 0.15 * pl.tapang) *
+      (p.dmgBoostT > 0 ? 1.4 : 1);
     p.speedMul =
       ch.speedMul *
       b.speedMul *
-      (has("bakya") ? 1.08 : 1) *
-      (1 + 0.08 * pl.bilis);
+      (1 + 0.08 * pl.bilis) *
+      (p.speedBoostT > 0 ? 1.3 : 1);
     p.cdMul =
-      ch.cdMul * b.cdMul * Math.max(0.5, 1 - 0.1 * pl.galaw);
+      ch.cdMul * b.cdMul * Math.max(0.45, 1 - 0.1 * pl.galaw);
     p.dmgTakenMul =
       ch.dmgTakenMul *
       b.dmgTakenMul *
-      Math.max(0.6, 1 - 0.1 * pl.balat);
-    p.maxHp =
-      ch.maxHp + b.hpBonus + (has("salakot") ? 20 : 0) + 20 * pl.buhay;
+      Math.max(0.55, 1 - 0.1 * pl.balat);
+    p.maxHp = ch.maxHp + b.hpBonus + 20 * pl.buhay;
     p.pickupR =
       100 *
       ch.pickupMul *
       b.pickupMul *
-      (has("bayong") ? 1.25 : 1) *
       (1 + 0.35 * pl.alipato);
-    p.regen =
-      ch.regen +
-      b.regen +
-      (has("puso") ? 0.6 : 0) +
-      0.7 * pl.puso;
-    this.xpMul = ch.xpMul * b.xpMul * (has("bayong") ? 1.1 : 1);
+    p.regen = ch.regen + b.regen + 0.7 * pl.puso;
+    p.critChance = Math.min(
+      0.75,
+      0.05 + (b.critChance ?? 0) + 0.05 * pl.kritiko,
+    );
+    p.critMul = Math.max(1.5, b.critMul ?? 1.75);
+    p.lifesteal = Math.min(0.35, (b.lifesteal ?? 0) + 0.015 * pl.sipsip);
+    p.thorns = Math.min(0.85, b.thorns ?? 0);
+    p.areaMul = (b.areaMul ?? 1) * (1 + 0.1 * pl.lawak);
+    p.activeMax = Math.max(
+      2.5,
+      (ch.active?.cooldown ?? 9) / Math.max(0.4, b.activeRate ?? 1),
+    );
+    p.ultChargeMax = Math.max(
+      8,
+      (ch.ultimate?.cooldown ?? 30) / Math.max(0.4, b.ultRate ?? 1),
+    );
+    this.xpMul = ch.xpMul * b.xpMul;
     if (p.hp > p.maxHp) p.hp = p.maxHp;
   }
 
@@ -2888,6 +5010,7 @@ export class AnitoEngine {
       if (b && isBossEnemy(b.type)) {
         boss = {
           id: b.type as BossId,
+          name: enemyName(b.type, this.lang),
           hp: Math.max(0, Math.ceil(b.hp)),
           maxHp: Math.round(b.maxHp),
         };
@@ -2910,6 +5033,11 @@ export class AnitoEngine {
       reviveReady: this.reviveReady,
       mode: this.mode,
       mapId: this.mapId,
+      stamina: Math.round(p.stamina),
+      activeCd: Math.round(p.activeCd * 10) / 10,
+      activeMax: Math.round(p.activeMax * 10) / 10,
+      ultCharge: Math.max(0, Math.min(1, p.ultCharge)),
+      shield: Math.round(p.shield),
     });
   }
 
@@ -3062,6 +5190,13 @@ export class AnitoEngine {
 
     if (this.vignette) ctx.drawImage(this.vignette, 0, 0, w, h);
 
+    if (this.ultraFlash > 0 && this.phase !== "title") {
+      const fl = parseInt(this.castColor.slice(1, 3), 16) || 255;
+      const fg = parseInt(this.castColor.slice(3, 5), 16) || 255;
+      const fb = parseInt(this.castColor.slice(5, 7), 16) || 255;
+      ctx.fillStyle = `rgba(${fl}, ${fg}, ${fb}, ${0.16 * this.ultraFlash})`;
+      ctx.fillRect(0, 0, w, h);
+    }
     if (this.redFlash > 0 && this.phase !== "title") {
       ctx.fillStyle = `rgba(170, 20, 18, ${0.3 * this.redFlash})`;
       ctx.fillRect(0, 0, w, h);
@@ -3089,8 +5224,13 @@ export class AnitoEngine {
         0.16 * Math.sin(this.ambient * 9 + i * 1.7) +
         0.06 * Math.sin(this.ambient * 23 + i * 3.1);
       const forest = this.mapId === "gubat";
-      const glowRGB = forest ? "150,240,225" : "255,176,80";
-      const glowRGB2 = forest ? "110,220,210" : "255,140,50";
+      const cool =
+        forest ||
+        this.mapId === "dagat" ||
+        this.mapId === "latian" ||
+        this.mapId === "lungsod";
+      const glowRGB = cool ? "150,240,225" : "255,176,80";
+      const glowRGB2 = cool ? "110,220,210" : "255,140,50";
       const g = ctx.createRadialGradient(t.x, t.y, 4, t.x, t.y, 175);
       g.addColorStop(0, `rgba(${glowRGB},${0.26 * flicker})`);
       g.addColorStop(0.4, `rgba(${glowRGB2},${0.1 * flicker})`);
@@ -3217,7 +5357,7 @@ export class AnitoEngine {
     const apoy = this.weapons.find((w) => w.id === "apoy");
     if (apoy) {
       const s = this.wStats(apoy);
-      const R = s.radius ?? 85;
+      const R = (s.radius ?? 85) * p.areaMul;
       const pulse = 0.5 + 0.5 * Math.sin(this.ambient * 7);
       const g = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, R);
       g.addColorStop(0, `rgba(255,140,50,${0.16 + 0.05 * pulse})`);
@@ -3241,7 +5381,9 @@ export class AnitoEngine {
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (
-        (e.type === "tikbalang" || e.type === "haring_tikbalang") &&
+        (e.arch === "charger" ||
+          e.arch === "boss" ||
+          e.type === "haring_tikbalang") &&
         e.state === "windup"
       ) {
         const alpha = 0.22 + 0.16 * Math.sin(this.ambient * 26);
@@ -3264,12 +5406,13 @@ export class AnitoEngine {
       }
     }
 
-    // 3. Kulintang shockwaves
+    // 3. Kulintang / batingaw / yelo shockwaves
     for (const w of this.waves) {
       const alpha = clamp(w.life / w.maxLife, 0, 1);
+      const wcol = w.color ?? "#ffd166";
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.strokeStyle = `rgba(255,214,120,${alpha * 0.85})`;
+      ctx.strokeStyle = rgba(wcol, alpha * 0.85);
       ctx.lineWidth = 3 + 9 * alpha;
       ctx.beginPath();
       ctx.arc(w.x, w.y, w.r, 0, TAU);
@@ -3282,11 +5425,100 @@ export class AnitoEngine {
       ctx.restore();
     }
 
-    // 4. Gems (alipato)
+    // 3b. Ground fields (burning ground, frost, storm, void)
+    for (const f of this.fields) {
+      const left = clamp(1 - f.t / Math.max(0.01, f.maxT), 0, 1);
+      const fade = Math.min(1, f.t * 6) * Math.min(1, left * 4 + 0.2);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      if (f.kind === "blackhole") {
+        const g = ctx.createRadialGradient(f.x, f.y, 4, f.x, f.y, f.r);
+        g.addColorStop(0, "rgba(10,4,24,0.65)");
+        g.addColorStop(0.45, rgba(f.color, 0.3 * fade));
+        g.addColorStop(1, rgba(f.color, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = rgba(f.color, 0.45 * fade);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 12]);
+        ctx.lineDashOffset = this.ambient * 60;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (0.7 + 0.06 * Math.sin(this.ambient * 6)), 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        const g = ctx.createRadialGradient(f.x, f.y, f.r * 0.15, f.x, f.y, f.r);
+        g.addColorStop(0, rgba(f.color, 0.17 * fade));
+        g.addColorStop(0.75, rgba(f.color, 0.07 * fade));
+        g.addColorStop(1, rgba(f.color, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = rgba(f.color, 0.42 * fade);
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash(f.kind === "holy" ? [6, 10] : [12, 14]);
+        ctx.lineDashOffset =
+          this.ambient * (f.kind === "slow" || f.kind === "frost" ? -26 : 26);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // 3c. Kampilan cleave arcs
+    for (const sl of this.slashes) {
+      const a = clamp(sl.life / sl.maxLife, 0, 1);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.translate(sl.x, sl.y);
+      ctx.rotate(sl.angle);
+      ctx.strokeStyle = rgba(sl.color, 0.75 * a);
+      ctx.lineWidth = 10 * a + 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, sl.radius * 0.82, -sl.arc, sl.arc);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${0.7 * a})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, sl.radius * 0.82, -sl.arc, sl.arc);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Gems (alipato) & gold coins
     for (const g of this.gems) {
       if (!this.visible(g, view, 30)) continue;
       const bob = Math.sin(g.age * 5 + g.x * 0.05) * 2;
       const y = g.y + bob;
+      if (g.kind === "gold") {
+        const cg = ctx.createRadialGradient(g.x, y, 1, g.x, y, 20);
+        cg.addColorStop(0, "rgba(255,230,150,0.5)");
+        cg.addColorStop(1, "rgba(255,230,150,0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(g.x, y, 20, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = "#f2c14e";
+        ctx.beginPath();
+        ctx.arc(g.x, y, 5.2, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = "#fff3c4";
+        ctx.beginPath();
+        ctx.arc(g.x - 1.4, y - 1.4, 2, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,243,196,0.8)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(g.x, y, 7, 0, TAU);
+        ctx.stroke();
+        continue;
+      }
       const glow = ctx.createRadialGradient(g.x, y, 1, g.x, y, g.r * 4.2);
       glow.addColorStop(0, "rgba(255,200,80,0.45)");
       glow.addColorStop(1, "rgba(255,200,80,0)");
@@ -3310,6 +5542,50 @@ export class AnitoEngine {
     vis.sort((a, b) => a.y - b.y);
     for (const e of vis) this.drawEnemy(ctx, e, p.x, p.y);
 
+    // 5b. Spirit allies summoned by active / ultimate skills
+    for (const a of this.allies) {
+      const pulse = 0.8 + 0.2 * Math.sin(this.ambient * 9 + a.seed * 10);
+      const ag = ctx.createRadialGradient(a.x, a.y, 1, a.x, a.y, 34);
+      ag.addColorStop(0, rgba(a.color, 0.4 * pulse));
+      ag.addColorStop(1, rgba(a.color, 0));
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 34, 0, TAU);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      if (a.kind === "blade") {
+        ctx.rotate(this.ambient * 9 + a.seed * 6);
+        ctx.fillStyle = rgba(a.color, 0.92);
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(4, 0);
+        ctx.lineTo(0, 13);
+        ctx.lineTo(-4, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fff3d6";
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.4, 0, TAU);
+        ctx.fill();
+      } else {
+        const flap = Math.sin(this.ambient * 16 + a.seed * 8) * 6;
+        ctx.fillStyle = rgba(a.color, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.quadraticCurveTo(-16, -12 - flap, -22, -2);
+        ctx.quadraticCurveTo(-10, -2, 0, 5);
+        ctx.quadraticCurveTo(10, -2, 22, -2);
+        ctx.quadraticCurveTo(16, -12 - flap, 0, -7);
+        ctx.fill();
+        ctx.fillStyle = "#fff6d6";
+        ctx.beginPath();
+        ctx.arc(0, -1, 4.2, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // 6. Player
     if (!(this.ending && this.ending.kind === "defeat")) {
       this.drawHeroActor(ctx);
@@ -3332,50 +5608,131 @@ export class AnitoEngine {
     // 8. Shots
     for (const sh of this.shots) {
       if (!this.visible(sh, view, 40)) continue;
+      const col = sh.color ?? "#ffe9b0";
       ctx.save();
       ctx.translate(sh.x, sh.y);
       ctx.rotate(sh.angle);
-      const trail = ctx.createLinearGradient(-26, 0, 12, 0);
-      trail.addColorStop(0, "rgba(255,220,140,0)");
-      trail.addColorStop(1, "rgba(255,220,140,0.55)");
-      ctx.strokeStyle = trail;
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-26, 0);
-      ctx.lineTo(10, 0);
-      ctx.stroke();
-      // shaft
-      ctx.strokeStyle = "#e8c06a";
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(16, 0);
-      ctx.stroke();
-      // tip
-      ctx.fillStyle = "#fff3d0";
-      ctx.beginPath();
-      ctx.moveTo(24, 0);
-      ctx.lineTo(15, -3.6);
-      ctx.lineTo(17.5, 0);
-      ctx.lineTo(15, 3.6);
-      ctx.closePath();
-      ctx.fill();
+      if (sh.kind === "kris") {
+        ctx.rotate(this.ambient * 10);
+        const kg = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
+        kg.addColorStop(0, rgba(col, 0.5));
+        kg.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = kg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = "#fff3d6";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-11, 0);
+        ctx.quadraticCurveTo(-6, -6, -2, 0);
+        ctx.quadraticCurveTo(2, 6, 6, 0);
+        ctx.quadraticCurveTo(9, -5, 12, 0);
+        ctx.stroke();
+        ctx.fillStyle = "#f2c14e";
+        ctx.beginPath();
+        ctx.arc(-12, 0, 3, 0, TAU);
+        ctx.fill();
+      } else if (sh.kind === "star" || sh.kind === "orb") {
+        const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, 26);
+        sg.addColorStop(0, rgba(col, 0.55));
+        sg.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(13, 0);
+        ctx.lineTo(0, -5.5);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(0, 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(1, 0, 2.6, 0, TAU);
+        ctx.fill();
+      } else if (sh.kind === "arrow") {
+        ctx.strokeStyle = rgba(col, 0.5);
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-22, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+        ctx.strokeStyle = "#f2dfb0";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(18, 0);
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(24, 0);
+        ctx.lineTo(15, -4);
+        ctx.lineTo(17.5, 0);
+        ctx.lineTo(15, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#e8c06a";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-6, -4);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-6, 4);
+        ctx.stroke();
+      } else {
+        const trail = ctx.createLinearGradient(-26, 0, 12, 0);
+        trail.addColorStop(0, "rgba(255,220,140,0)");
+        trail.addColorStop(1, "rgba(255,220,140,0.55)");
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+        // shaft
+        ctx.strokeStyle = "#e8c06a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(16, 0);
+        ctx.stroke();
+        // tip
+        ctx.fillStyle = "#fff3d0";
+        ctx.beginPath();
+        ctx.moveTo(24, 0);
+        ctx.lineTo(15, -3.6);
+        ctx.lineTo(17.5, 0);
+        ctx.lineTo(15, 3.6);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     for (const s of this.eshots) {
       if (!this.visible(s, view, 30)) continue;
       const style: Record<
-        EShot["kind"],
+        EShotKind,
         { glow: string; core: string; hi: string; rMul: number; glowOp: number }
       > = {
         blood: { glow: "255,70,110", core: "#ff4d6d", hi: "#ffd0dc", rMul: 0.72, glowOp: 0.5 },
         smoke: { glow: "130,100,170", core: "#3f3352", hi: "#a08cbe", rMul: 1, glowOp: 0.35 },
         curse: { glow: "120,255,150", core: "#3fbf5a", hi: "#eafff0", rMul: 0.76, glowOp: 0.5 },
         thunder: { glow: "255,214,110", core: "#ffd166", hi: "#fffbe6", rMul: 0.8, glowOp: 0.55 },
+        venom: { glow: "170,255,90", core: "#7ed957", hi: "#efffd6", rMul: 0.76, glowOp: 0.5 },
+        ice: { glow: "150,225,255", core: "#8fdcff", hi: "#f0fbff", rMul: 0.78, glowOp: 0.5 },
+        water: { glow: "100,200,255", core: "#42a8e8", hi: "#d6f2ff", rMul: 0.8, glowOp: 0.5 },
+        fire: { glow: "255,140,70", core: "#ff7a36", hi: "#ffe9c4", rMul: 0.82, glowOp: 0.55 },
+        shadow: { glow: "180,120,255", core: "#7a48c8", hi: "#e7d6ff", rMul: 0.8, glowOp: 0.45 },
       };
-      const st = style[s.kind];
+      const base = style[s.kind] ?? style.curse;
+      const st = s.color ? { ...base, core: s.color } : base;
       const pulse = 0.85 + 0.15 * Math.sin(s.anim * 14);
       const g = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r * 2.8);
       g.addColorStop(0, `rgba(${st.glow},${st.glowOp})`);
@@ -3585,6 +5942,46 @@ export class AnitoEngine {
       ctx.restore();
     }
 
+    // Shield bubble & ultimate aura
+    if (p.shield > 0 && !this.ending) {
+      const sp = 0.6 + 0.4 * Math.sin(this.ambient * 5);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = rgba("#a7e8ff", 0.55 * blink);
+      ctx.fillStyle = rgba("#5fd8ff", 0.09 + 0.04 * sp);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 32, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = rgba("#ffffff", 0.35 * blink);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 38 + sp * 2, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (p.ultTime > 0 && p.ultKind && !this.ending) {
+      const k = p.ultTime / 2.6;
+      const R = 58 + (1 - k) * 60;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = rgba(col, 0.55 * k);
+      ctx.lineWidth = 3 + 4 * k;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, R, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = rgba("#fff3d6", 0.45 * k);
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 12]);
+      ctx.lineDashOffset = this.ambient * 40;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, R * 0.8, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     if (this.charId === "babaylan") {
       this.drawPlayerSprite(
         ctx,
@@ -3598,7 +5995,361 @@ export class AnitoEngine {
       );
       return;
     }
+    if (!LEGACY_HERO_DRAW.has(this.charId)) {
+      this.drawGenericHero(ctx, p, ch, blink);
+      return;
+    }
     this.drawHeroBody(ctx, p, ch, blink);
+  }
+
+  /** Procedural hero sprite driven by `character.look` (new playable heroes). */
+  private drawGenericHero(
+    ctx: CanvasRenderingContext2D,
+    p: PlayerState,
+    ch: (typeof CHARACTERS)[CharacterId],
+    blink: number,
+  ) {
+    const look = ch.look ?? {
+      primary: "#2c3d6e",
+      secondary: "#1a2747",
+      accent: ch.castColor,
+      head: "hood",
+      weapon: "staff",
+      garb: "robe",
+    };
+    const col = ch.castColor;
+    const t = this.ambient;
+    const castPose = p.cast > 0 ? Math.sin((1 - p.cast / 0.36) * Math.PI) : 0;
+    ctx.save();
+    ctx.globalAlpha = blink;
+    ctx.translate(p.x, p.y);
+
+    // Ground glow
+    const glow = ctx.createRadialGradient(0, 6, 2, 0, 6, 58);
+    glow.addColorStop(0, rgba(col, 0.3));
+    glow.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 6, 58, 0, TAU);
+    ctx.fill();
+
+    // Soft shadow
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0, 23, 17, 6, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.save();
+    ctx.scale(p.facing, 1);
+    const stride = Math.sin(p.anim * 11) * 3.2 * p.moving;
+    const bob =
+      -Math.abs(Math.sin(p.anim * 11)) * 1.8 * p.moving +
+      Math.sin(t * 2.2) * 0.8;
+    ctx.translate(0, bob - castPose * 2);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Legs / lower garb
+    if ((look.garb ?? "robe") === "robe" || look.garb === "skirt") {
+      ctx.fillStyle = look.secondary;
+      ctx.beginPath();
+      ctx.moveTo(-11, 6);
+      ctx.lineTo(11, 6);
+      ctx.lineTo(15, 23);
+      ctx.lineTo(-15, 23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba(look.accent, 0.55);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12, 19);
+      ctx.lineTo(12, 19);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = look.secondary;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(-5, 8);
+      ctx.lineTo(-5 - stride, 22);
+      ctx.moveTo(5, 8);
+      ctx.lineTo(5 + stride, 22);
+      ctx.stroke();
+      ctx.fillStyle = "#1a1410";
+      ctx.beginPath();
+      ctx.ellipse(-5 - stride, 23, 4.4, 2.4, 0, 0, TAU);
+      ctx.ellipse(5 + stride, 23, 4.4, 2.4, 0, 0, TAU);
+      ctx.fill();
+    }
+
+    // Back arm
+    ctx.strokeStyle = look.secondary;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-8, -6);
+    ctx.lineTo(-15, 4);
+    ctx.stroke();
+
+    // Torso
+    const torso = ctx.createLinearGradient(0, -14, 0, 12);
+    torso.addColorStop(0, look.primary);
+    torso.addColorStop(1, look.secondary);
+    ctx.fillStyle = torso;
+    rr(ctx, -11, -12, 22, 24, 7);
+    ctx.fill();
+    // Sash / accent
+    ctx.strokeStyle = look.accent;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.lineTo(9, 4);
+    ctx.stroke();
+    ctx.fillStyle = look.accent;
+    ctx.beginPath();
+    ctx.arc(2, -1, 2.6, 0, TAU);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#d9a06b";
+    ctx.beginPath();
+    ctx.arc(1, -20, 8.2, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#1a1420";
+    ctx.beginPath();
+    ctx.arc(3.2, -21, 1.2, 0, TAU);
+    ctx.arc(6.8, -21, 1.2, 0, TAU);
+    ctx.fill();
+
+    // Headgear
+    const head = look.head ?? "hood";
+    if (head === "hood" || head === "veil") {
+      ctx.fillStyle = look.primary;
+      ctx.beginPath();
+      ctx.arc(0, -21, 10.8, Math.PI * 0.92, Math.PI * 2.05);
+      ctx.quadraticCurveTo(10, -12, -9, -12);
+      ctx.closePath();
+      ctx.fill();
+      if (head === "veil") {
+        ctx.fillStyle = rgba(look.accent, 0.55);
+        ctx.beginPath();
+        ctx.moveTo(-8, -18);
+        ctx.quadraticCurveTo(-16, -8, -13, 4);
+        ctx.quadraticCurveTo(-6, -2, -6, -14);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (head === "salakot" || head === "hat") {
+      const hat = ctx.createLinearGradient(0, -40, 0, -20);
+      hat.addColorStop(0, look.accent);
+      hat.addColorStop(1, look.secondary);
+      ctx.fillStyle = hat;
+      ctx.beginPath();
+      ctx.moveTo(-20, -21);
+      ctx.quadraticCurveTo(-10, -24, 0, -38);
+      ctx.quadraticCurveTo(10, -24, 20, -21);
+      ctx.quadraticCurveTo(0, -16, -20, -21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else if (head === "crown") {
+      ctx.fillStyle = look.accent;
+      ctx.beginPath();
+      ctx.moveTo(-9, -26);
+      ctx.lineTo(-9, -34);
+      ctx.lineTo(-4, -29);
+      ctx.lineTo(0, -37);
+      ctx.lineTo(4, -29);
+      ctx.lineTo(9, -34);
+      ctx.lineTo(9, -26);
+      ctx.closePath();
+      ctx.fill();
+    } else if (head === "bandana") {
+      ctx.fillStyle = look.accent;
+      ctx.beginPath();
+      ctx.ellipse(0, -25, 9.2, 4.4, 0, Math.PI, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-8, -25);
+      ctx.lineTo(-16, -21);
+      ctx.lineTo(-14, -18);
+      ctx.lineTo(-7, -23);
+      ctx.closePath();
+      ctx.fill();
+    } else if (head === "horned") {
+      ctx.fillStyle = look.accent;
+      ctx.beginPath();
+      ctx.moveTo(-6, -26);
+      ctx.lineTo(-10, -36);
+      ctx.lineTo(-2, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(6, -26);
+      ctx.lineTo(10, -36);
+      ctx.lineTo(2, -28);
+      ctx.closePath();
+      ctx.fill();
+    } else if (head === "helmet") {
+      ctx.fillStyle = look.secondary;
+      ctx.beginPath();
+      ctx.arc(1, -22, 9.4, Math.PI, TAU);
+      ctx.fill();
+      ctx.fillStyle = look.accent;
+      ctx.fillRect(-2, -33, 5, 4);
+    } else if (head === "bun" || head === "topknot") {
+      ctx.fillStyle = "#1a1420";
+      ctx.beginPath();
+      ctx.arc(0, -22, 9.2, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-1, -33, 4.4, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = look.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -30);
+      ctx.lineTo(4, -31);
+      ctx.stroke();
+    }
+
+    // Weapon prop
+    const wt = look.weapon ?? "staff";
+    ctx.save();
+    ctx.translate(16, -2);
+    if (wt === "staff" || wt === "lantern") {
+      ctx.strokeStyle = "#c9a45c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(4, 18);
+      ctx.stroke();
+      const pulse = 0.8 + 0.2 * Math.sin(t * 5);
+      const lgl = ctx.createRadialGradient(0, -22, 1, 0, -22, 16);
+      lgl.addColorStop(0, rgba(col, 0.7 * pulse));
+      lgl.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = lgl;
+      ctx.beginPath();
+      ctx.arc(0, -22, 16, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "#fff0b8";
+      ctx.beginPath();
+      ctx.arc(0, -22, 4.2, 0, TAU);
+      ctx.fill();
+    } else if (wt === "spear") {
+      ctx.strokeStyle = "#c9a45c";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, 20);
+      ctx.lineTo(6, -26);
+      ctx.stroke();
+      ctx.fillStyle = "#fff3d0";
+      ctx.beginPath();
+      ctx.moveTo(8, -34);
+      ctx.lineTo(2, -23);
+      ctx.lineTo(9, -24);
+      ctx.lineTo(11, -20);
+      ctx.closePath();
+      ctx.fill();
+    } else if (wt === "blade" || wt === "axe") {
+      ctx.strokeStyle = "#8a5a2a";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.lineTo(4, -12);
+      ctx.stroke();
+      ctx.fillStyle = "#e8eef5";
+      ctx.beginPath();
+      ctx.moveTo(4, -12);
+      ctx.quadraticCurveTo(15, -24, 10, -36);
+      ctx.quadraticCurveTo(4, -26, 0, -15);
+      ctx.closePath();
+      ctx.fill();
+      if (wt === "axe") {
+        ctx.beginPath();
+        ctx.moveTo(4, -14);
+        ctx.quadraticCurveTo(-12, -22, -10, -32);
+        ctx.quadraticCurveTo(0, -28, 4, -20);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (wt === "bow") {
+      ctx.strokeStyle = look.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -2, 16, -1.15, 1.15);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.6)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(6.5, -16.6);
+      ctx.lineTo(6.5, 12.6);
+      ctx.stroke();
+    } else if (wt === "fan") {
+      ctx.fillStyle = rgba(look.accent, 0.85);
+      ctx.beginPath();
+      ctx.moveTo(0, 6);
+      ctx.arc(0, 6, 22, -1.3, -0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = look.primary;
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 4; k++) {
+        const a = -1.25 + k * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.lineTo(Math.cos(a) * 21, 6 + Math.sin(a) * 21);
+        ctx.stroke();
+      }
+    } else if (wt === "shield") {
+      ctx.fillStyle = look.secondary;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = look.accent;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.fillStyle = look.accent;
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.4, 0, TAU);
+      ctx.fill();
+    } else if (wt === "drum") {
+      ctx.fillStyle = look.secondary;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 15, 0.2, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "#f2e2c4";
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 10, 4.4, 0.2, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = look.accent;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else {
+      // book / charm tablet
+      ctx.fillStyle = look.secondary;
+      rr(ctx, -8, -10, 18, 22, 3);
+      ctx.fill();
+      ctx.strokeStyle = look.accent;
+      ctx.lineWidth = 1.8;
+      rr(ctx, -8, -10, 18, 22, 3);
+      ctx.stroke();
+      ctx.fillStyle = look.accent;
+      ctx.fillRect(-3, -5, 8, 1.8);
+      ctx.fillRect(-3, -1, 8, 1.8);
+      ctx.fillRect(-3, 3, 5, 1.8);
+    }
+    ctx.restore();
+
+    // Front arm (skin)
+    ctx.strokeStyle = "#d9a06b";
+    ctx.lineWidth = 4.4;
+    ctx.beginPath();
+    ctx.moveTo(8, -6);
+    ctx.lineTo(15, -2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
   }
 
   private drawHeroBody(
@@ -4570,6 +7321,26 @@ export class AnitoEngine {
       ctx.fill();
       ctx.restore();
     }
+    if (e.state === "hidden" && e.arch === "ambusher") {
+      // Burrowed ambusher: only a stirring mound and warning ring show.
+      const vis = ENEMIES[e.type]?.visual;
+      const wob = Math.sin(e.anim * 8 + e.seed * 9) * 2;
+      ctx.save();
+      ctx.fillStyle = vis?.secondary ?? "#4a3b2a";
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 4, e.r * 1.25 + wob, e.r * 0.55, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = rgba(vis?.accent ?? "#ffd166", 0.55);
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 7]);
+      ctx.lineDashOffset = this.ambient * 24;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y + 4, e.r * 1.8, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      return;
+    }
     switch (e.type) {
       case "tiyanak":
         this.drawTiyanak(ctx, e);
@@ -4601,6 +7372,61 @@ export class AnitoEngine {
       case "mangkukulam":
         this.drawMangkukulam(ctx, e);
         break;
+      default:
+        this.drawGenericEnemy(ctx, e, px);
+        break;
+    }
+    // Status effect overlays
+    if (e.fx.slowT > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(140,220,255,0.2)";
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + 3, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(180,240,255,0.6)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + 5, this.ambient * 1.5, this.ambient * 1.5 + Math.PI * 1.4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (e.fx.burnT > 0 && Math.sin(this.ambient * 20 + e.seed * 9) > -0.4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(255,140,60,0.32)";
+      ctx.beginPath();
+      ctx.arc(e.x + rand(-3, 3), e.y - e.r * 0.3, e.r * 0.85, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (e.fx.stunT > 0) {
+      ctx.save();
+      for (let k = 0; k < 3; k++) {
+        const a = this.ambient * 6 + (k * TAU) / 3;
+        ctx.fillStyle = "#ffe6a3";
+        ctx.beginPath();
+        ctx.arc(e.x + Math.cos(a) * (e.r * 0.7), e.y - e.r - 10 + Math.sin(a) * 3, 2.4, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (e.isBoss) {
+      // Enraged marker & subtle boss glow
+      const vis = ENEMIES[e.type]?.visual;
+      const pulse = 0.5 + 0.5 * Math.sin(this.ambient * 4);
+      if (e.hp < e.maxHp * 0.5) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = rgba(vis?.accent ?? "#ffd166", 0.28 + 0.18 * pulse);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r + 10 + pulse * 4, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     if (e.flash > 0) {
       ctx.save();
@@ -4609,6 +7435,680 @@ export class AnitoEngine {
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.r + 4, 0, TAU);
       ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Procedural sprite renderer for the expanded bestiary. Every creature is
+   * assembled from its `visual` recipe: body archetype, palette, size, glow,
+   * eyes and features (horns, wings, flames, crown, cloak, bones, ...).
+   */
+  private drawGenericEnemy(
+    ctx: CanvasRenderingContext2D,
+    e: Enemy,
+    _px: number,
+  ) {
+    const def = ENEMIES[e.type];
+    const v: EnemyVisual = def?.visual ?? {
+      body: "humanoid",
+      primary: "#8a7a5e",
+      secondary: "#3a3329",
+      accent: "#ffd166",
+    };
+    const seed = e.seed;
+    const r = e.r;
+    const t = e.anim;
+    const bob = Math.sin(t * 3 + seed * 9) * r * 0.07;
+    const hover = v.body === "flying" || v.body === "spirit" ? Math.sin(t * 2.4 + seed * 5) * r * 0.14 : 0;
+    const dir = _px >= e.x ? 1 : -1;
+
+    ctx.save();
+    ctx.translate(e.x, e.y + bob + hover);
+    ctx.scale(dir, 1);
+
+    // Aura / glow halo behind the body
+    const glowR = r * (v.aura || e.isBoss || v.halo ? 2.2 : 1.6);
+    const auraCol = v.halo ? "#ffe6a3" : v.accent;
+    const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, glowR);
+    aura.addColorStop(0, rgba(auraCol, v.aura || e.isBoss ? 0.32 : 0.16));
+    aura.addColorStop(1, rgba(auraCol, 0));
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, TAU);
+    ctx.fill();
+
+    // Halo ring
+    if (v.halo) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = rgba("#ffe6a3", 0.75 + 0.2 * Math.sin(t * 4));
+      ctx.lineWidth = Math.max(2, r * 0.07);
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 1.25, r * 0.72, r * 0.24, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Wings behind body
+    if (v.wings) {
+      const flap = Math.sin(t * 9 + seed * 7) * 0.35;
+      ctx.fillStyle = rgba(v.secondary, 0.92);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.rotate(-0.25 + flap * side);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.2, -r * 0.2);
+        ctx.quadraticCurveTo(r * 1.6, -r * 1.3, r * 1.9, -r * 0.25);
+        ctx.quadraticCurveTo(r * 1.3, -r * 0.35, r * 1.15, r * 0.15);
+        ctx.quadraticCurveTo(r * 0.8, -r * 0.15, r * 0.6, r * 0.25);
+        ctx.quadraticCurveTo(r * 0.4, 0, r * 0.2, r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = rgba(v.accent, 0.4);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.3, -r * 0.15);
+        ctx.lineTo(r * 1.55, -r * 0.65);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Tail behind body
+    if (v.tail) {
+      const sway = Math.sin(t * 4 + seed * 5) * r * 0.3;
+      ctx.strokeStyle = v.secondary;
+      ctx.lineWidth = Math.max(3, r * 0.2);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.75, r * 0.15);
+      ctx.quadraticCurveTo(-r * 1.5, r * 0.05 + sway, -r * 1.75, -r * 0.45 + sway);
+      ctx.stroke();
+      if (v.flames) {
+        ctx.fillStyle = v.accent;
+        ctx.beginPath();
+        ctx.arc(-r * 1.75, -r * 0.45 + sway, r * 0.16, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    const body = v.body;
+    const grad = ctx.createLinearGradient(0, -r * 1.3, 0, r * 1.1);
+    grad.addColorStop(0, v.primary);
+    grad.addColorStop(1, v.secondary);
+
+    // ---- BODY BY ARCHETYPE ----
+    if (body === "humanoid") {
+      // legs
+      ctx.strokeStyle = v.secondary;
+      ctx.lineWidth = Math.max(3, r * 0.22);
+      ctx.lineCap = "round";
+      const stride = Math.sin(t * 8 + seed * 5) * r * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.28, r * 0.45);
+      ctx.lineTo(-r * 0.32 - stride, r * 1.05);
+      ctx.moveTo(r * 0.28, r * 0.45);
+      ctx.lineTo(r * 0.32 + stride, r * 1.05);
+      ctx.stroke();
+      if (v.cloak) {
+        ctx.fillStyle = rgba(v.primary, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.6, -r * 0.5);
+        ctx.quadraticCurveTo(-r * 1.05, r * 0.45, -r * 0.8 + Math.sin(t * 3) * r * 0.08, r * 1.05);
+        ctx.lineTo(r * 0.8 + Math.sin(t * 3) * r * 0.08, r * 1.05);
+        ctx.quadraticCurveTo(r * 1.05, r * 0.45, r * 0.6, -r * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // torso
+      ctx.fillStyle = grad;
+      rr(ctx, -r * 0.55, -r * 0.55, r * 1.1, r * 1.2, r * 0.34);
+      ctx.fill();
+      // arms
+      ctx.strokeStyle = v.primary;
+      ctx.lineWidth = Math.max(2.4, r * 0.17);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -r * 0.25);
+      ctx.lineTo(-r * 0.86, r * 0.25);
+      ctx.moveTo(r * 0.5, -r * 0.25);
+      ctx.lineTo(r * 0.86, r * 0.18);
+      ctx.stroke();
+      // head
+      ctx.fillStyle = v.primary;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.8, r * 0.46, 0, TAU);
+      ctx.fill();
+      if (v.mask) {
+        ctx.fillStyle = "#f4ecd8";
+        ctx.beginPath();
+        ctx.ellipse(r * 0.08, -r * 0.78, r * 0.3, r * 0.38, 0.1, 0, TAU);
+        ctx.fill();
+      }
+      if (v.cloak) {
+        ctx.fillStyle = v.primary;
+        ctx.beginPath();
+        ctx.arc(-r * 0.02, -r * 0.9, r * 0.56, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.fill();
+      }
+    } else if (body === "beast" || body === "hybrid") {
+      if (body === "hybrid") {
+        // upright torso + beast head
+        ctx.strokeStyle = v.secondary;
+        ctx.lineWidth = Math.max(3, r * 0.24);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.25, r * 0.5);
+        ctx.lineTo(-r * 0.3, r * 1.08);
+        ctx.moveTo(r * 0.25, r * 0.5);
+        ctx.lineTo(r * 0.3, r * 1.08);
+        ctx.stroke();
+        ctx.fillStyle = grad;
+        rr(ctx, -r * 0.6, -r * 0.5, r * 1.2, r * 1.15, r * 0.36);
+        ctx.fill();
+        // beast head (elongated snout)
+        ctx.fillStyle = v.primary;
+        ctx.beginPath();
+        ctx.ellipse(r * 0.2, -r * 0.85, r * 0.55, r * 0.38, -0.15, 0, TAU);
+        ctx.fill();
+        if (v.horns) {
+          ctx.fillStyle = v.secondary;
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(r * (-0.05 + s * 0.2), -r * 1.1);
+            ctx.quadraticCurveTo(r * (s * 0.5), -r * 1.75, r * (s * 0.68), -r * 1.85);
+            ctx.quadraticCurveTo(r * (s * 0.42), -r * 1.38, r * (0.28 + s * 0.15), -r * 1.05);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        if (v.crown) {
+          ctx.fillStyle = "#ffd166";
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.35, -r * 1.12);
+          ctx.lineTo(-r * 0.4, -r * 1.6);
+          ctx.lineTo(-r * 0.15, -r * 1.32);
+          ctx.lineTo(r * 0.05, -r * 1.75);
+          ctx.lineTo(r * 0.25, -r * 1.32);
+          ctx.lineTo(r * 0.5, -r * 1.58);
+          ctx.lineTo(r * 0.48, -r * 1.12);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // eyes
+        ctx.fillStyle = v.accent;
+        ctx.beginPath();
+        ctx.arc(r * 0.34, -r * 0.9, r * 0.08, 0, TAU);
+        ctx.arc(r * 0.02, -r * 0.92, r * 0.08, 0, TAU);
+        ctx.fill();
+      } else {
+        // quadruped
+        const legW = Math.max(2.4, r * 0.2);
+        const stride = Math.sin(t * 9 + seed * 6) * r * 0.22;
+        ctx.strokeStyle = v.secondary;
+        ctx.lineWidth = legW;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, r * 0.25);
+        ctx.lineTo(-r * 0.62 - stride, r * 0.95);
+        ctx.moveTo(-r * 0.2, r * 0.25);
+        ctx.lineTo(-r * 0.16 + stride, r * 0.95);
+        ctx.moveTo(r * 0.3, r * 0.25);
+        ctx.lineTo(r * 0.24 - stride, r * 0.95);
+        ctx.moveTo(r * 0.62, r * 0.25);
+        ctx.lineTo(r * 0.7 + stride, r * 0.95);
+        ctx.stroke();
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.05, r * 0.62, 0, 0, TAU);
+        ctx.fill();
+        // head
+        ctx.fillStyle = v.primary;
+        ctx.beginPath();
+        ctx.ellipse(r * 0.85, -r * 0.28, r * 0.48, r * 0.38, 0.15, 0, TAU);
+        ctx.fill();
+        // snout/ears
+        ctx.beginPath();
+        ctx.moveTo(r * 1.05, -r * 0.55);
+        ctx.lineTo(r * 1.25, -r * 0.9);
+        ctx.lineTo(r * 0.9, -r * 0.62);
+        ctx.closePath();
+        ctx.fill();
+        if (v.horns) {
+          ctx.strokeStyle = "#f4ecd8";
+          ctx.lineWidth = Math.max(2, r * 0.1);
+          ctx.beginPath();
+          ctx.moveTo(r * 0.72, -r * 0.55);
+          ctx.quadraticCurveTo(r * 0.78, -r * 1.05, r * 0.5, -r * 1.22);
+          ctx.stroke();
+        }
+        // eye
+        ctx.fillStyle = v.accent;
+        ctx.beginPath();
+        ctx.arc(r * 0.98, -r * 0.36, r * 0.085, 0, TAU);
+        ctx.fill();
+      }
+    } else if (body === "flying") {
+      const flap = Math.sin(t * 10 + seed * 8) * r * 0.22;
+      // wings (if not already drawn, draw larger inner pair)
+      ctx.fillStyle = rgba(v.secondary, 0.95);
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.15);
+        ctx.quadraticCurveTo(side * r * 1.1, -r * 1.05 - flap, side * r * 1.65, -r * 0.25 - flap * 0.4);
+        ctx.quadraticCurveTo(side * r * 0.9, -r * 0.2, side * r * 0.35, r * 0.18);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // body
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.62, r * 0.82, 0, 0, TAU);
+      ctx.fill();
+      // head
+      ctx.fillStyle = v.primary;
+      ctx.beginPath();
+      ctx.arc(r * 0.1, -r * 0.72, r * 0.38, 0, TAU);
+      ctx.fill();
+      // beak / snout
+      ctx.fillStyle = v.accent;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.42, -r * 0.72);
+      ctx.lineTo(r * 0.86, -r * 0.58);
+      ctx.lineTo(r * 0.42, -r * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      // talons
+      ctx.strokeStyle = v.accent;
+      ctx.lineWidth = Math.max(1.8, r * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.15, r * 0.72);
+      ctx.lineTo(-r * 0.25, r * 1.08);
+      ctx.moveTo(r * 0.15, r * 0.72);
+      ctx.lineTo(r * 0.22, r * 1.08);
+      ctx.stroke();
+    } else if (body === "serpent") {
+      const segs = 7;
+      ctx.strokeStyle = v.primary;
+      ctx.lineCap = "round";
+      for (let i = 0; i < segs; i++) {
+        const p = i / (segs - 1);
+        const x = -r * 1.5 + p * r * 2.6 + Math.sin(t * 3 + p * 5 + seed * 6) * r * 0.28 * (1 - p * 0.5);
+        const y = r * 0.35 - Math.sin(p * Math.PI) * r * 0.55 + Math.cos(t * 3 + p * 4) * r * 0.12;
+        const rad = r * (0.34 + (1 - p) * 0.3);
+        ctx.lineWidth = rad * 2;
+        ctx.strokeStyle = i % 2 === 0 ? v.primary : v.secondary;
+        ctx.beginPath();
+        ctx.arc(x, y, rad * 0.5, 0, TAU);
+        ctx.stroke();
+      }
+      // head at right
+      const hx = r * 1.05;
+      const hy = -r * 0.38;
+      ctx.fillStyle = v.primary;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, r * 0.55, r * 0.38, -0.2, 0, TAU);
+      ctx.fill();
+      // horn / crest
+      if (v.horns || v.crown) {
+        ctx.fillStyle = v.accent;
+        ctx.beginPath();
+        ctx.moveTo(hx + r * 0.1, hy - r * 0.3);
+        ctx.lineTo(hx - r * 0.25, hy - r * 0.95);
+        ctx.lineTo(hx + r * 0.28, hy - r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // jaw
+      ctx.fillStyle = v.secondary;
+      ctx.beginPath();
+      ctx.moveTo(hx + r * 0.1, hy + r * 0.12);
+      ctx.lineTo(hx + r * 0.72, hy + r * 0.2);
+      ctx.lineTo(hx + r * 0.2, hy + r * 0.36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = v.accent;
+      ctx.beginPath();
+      ctx.arc(hx + r * 0.2, hy - r * 0.08, r * 0.085, 0, TAU);
+      ctx.fill();
+    } else if (body === "giant") {
+      // broad shoulders, small head, massive arms
+      ctx.fillStyle = grad;
+      rr(ctx, -r * 0.78, -r * 0.5, r * 1.56, r * 1.35, r * 0.42);
+      ctx.fill();
+      ctx.strokeStyle = v.secondary;
+      ctx.lineWidth = Math.max(4, r * 0.3);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.7, -r * 0.2);
+      ctx.lineTo(-r * 1.05, r * 0.55 + Math.sin(t * 3) * r * 0.08);
+      ctx.moveTo(r * 0.7, -r * 0.2);
+      ctx.lineTo(r * 1.05, r * 0.5 - Math.sin(t * 3) * r * 0.08);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.35, r * 0.75);
+      ctx.lineTo(-r * 0.4, r * 1.25);
+      ctx.moveTo(r * 0.35, r * 0.75);
+      ctx.lineTo(r * 0.4, r * 1.25);
+      ctx.stroke();
+      ctx.fillStyle = v.primary;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.78, r * 0.42, 0, TAU);
+      ctx.fill();
+      if (v.horns) {
+        ctx.fillStyle = "#f4ecd8";
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(s * r * 0.25, -r * 0.98);
+          ctx.quadraticCurveTo(s * r * 0.75, -r * 1.35, s * r * 0.7, -r * 1.72);
+          ctx.quadraticCurveTo(s * r * 0.42, -r * 1.3, s * r * 0.1, -r * 1.08);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      if (v.crown) {
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.32, -r * 1.12);
+        ctx.lineTo(-r * 0.36, -r * 1.55);
+        ctx.lineTo(-r * 0.1, -r * 1.3);
+        ctx.lineTo(0, -r * 1.68);
+        ctx.lineTo(r * 0.12, -r * 1.3);
+        ctx.lineTo(r * 0.38, -r * 1.55);
+        ctx.lineTo(r * 0.34, -r * 1.12);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (v.bones) {
+        ctx.strokeStyle = "#f4ecd8";
+        ctx.lineWidth = Math.max(1.6, r * 0.06);
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.42, -r * 0.25 + k * r * 0.26);
+          ctx.quadraticCurveTo(0, -r * 0.1 + k * r * 0.26, r * 0.42, -r * 0.25 + k * r * 0.26);
+          ctx.stroke();
+        }
+      }
+    } else if (body === "spirit") {
+      // wispy hooded figure with wavy base
+      const wave = Math.sin(t * 5 + seed * 6) * r * 0.14;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.05);
+      ctx.quadraticCurveTo(r * 0.8, -r * 0.65, r * 0.62, r * 0.35);
+      ctx.quadraticCurveTo(r * 0.5, r * 0.95, r * 0.15 + wave, r * 1.1);
+      ctx.quadraticCurveTo(0, r * 0.8, -r * 0.2 - wave, r * 1.12);
+      ctx.quadraticCurveTo(-r * 0.55, r * 0.9, -r * 0.62, r * 0.35);
+      ctx.quadraticCurveTo(-r * 0.8, -r * 0.65, 0, -r * 1.05);
+      ctx.closePath();
+      ctx.fill();
+      // inner shadow face
+      ctx.fillStyle = "rgba(8,10,16,0.72)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.05, -r * 0.42, r * 0.34, r * 0.4, 0, 0, TAU);
+      ctx.fill();
+      if (v.cloak) {
+        ctx.fillStyle = rgba(v.primary, 0.8);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.7, -r * 0.4);
+        ctx.quadraticCurveTo(-r * 1.25, r * 0.4, -r * 0.85, r * 1.0);
+        ctx.quadraticCurveTo(-r * 0.55, r * 0.4, -r * 0.45, -r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (body === "object") {
+      // animated boulder / relic
+      const wob = Math.sin(t * 2.2 + seed * 4) * 0.03;
+      ctx.rotate(wob);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, r * 0.4);
+      ctx.quadraticCurveTo(-r * 1.05, -r * 0.5, -r * 0.35, -r * 0.85);
+      ctx.quadraticCurveTo(r * 0.35, -r * 1.05, r * 0.85, -r * 0.45);
+      ctx.quadraticCurveTo(r * 1.1, r * 0.35, r * 0.55, r * 0.85);
+      ctx.quadraticCurveTo(-r * 0.2, r * 1.05, -r * 0.95, r * 0.4);
+      ctx.closePath();
+      ctx.fill();
+      // facet lines
+      ctx.strokeStyle = rgba(v.accent, 0.35);
+      ctx.lineWidth = Math.max(1.4, r * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.45, -r * 0.35);
+      ctx.lineTo(0, r * 0.05);
+      ctx.lineTo(r * 0.45, -r * 0.3);
+      ctx.moveTo(0, r * 0.05);
+      ctx.lineTo(r * 0.1, r * 0.6);
+      ctx.stroke();
+      if (v.shell) {
+        ctx.strokeStyle = rgba(v.secondary, 0.9);
+        ctx.lineWidth = Math.max(2, r * 0.08);
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.1, r * (0.45 + k * 0.2), 0.3, Math.PI - 0.3);
+          ctx.stroke();
+        }
+      }
+      if (v.orb) {
+        const pulse = 0.75 + 0.25 * Math.sin(t * 4);
+        const og = ctx.createRadialGradient(0, -r * 0.2, 1, 0, -r * 0.2, r * 0.6);
+        og.addColorStop(0, rgba(v.accent, 0.8 * pulse));
+        og.addColorStop(1, rgba(v.accent, 0));
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.2, r * 0.6, 0, TAU);
+        ctx.fill();
+      }
+    } else if (body === "plant") {
+      // trunk body with leaves / vines
+      ctx.fillStyle = grad;
+      rr(ctx, -r * 0.35, -r * 0.3, r * 0.7, r * 1.4, r * 0.25);
+      ctx.fill();
+      const sway = Math.sin(t * 3 + seed * 4) * 0.18;
+      for (let k = -2; k <= 2; k++) {
+        ctx.save();
+        ctx.translate(0, -r * 0.35);
+        ctx.rotate(k * 0.55 + sway);
+        ctx.fillStyle = k % 2 === 0 ? v.primary : v.secondary;
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.75, r * 0.24, r * 0.62, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      // glowing eyes on trunk
+      ctx.fillStyle = v.accent;
+      ctx.beginPath();
+      ctx.arc(-r * 0.14, r * 0.05, r * 0.09, 0, TAU);
+      ctx.arc(r * 0.14, r * 0.05, r * 0.09, 0, TAU);
+      ctx.fill();
+      // vines
+      ctx.strokeStyle = rgba(v.secondary, 0.9);
+      ctx.lineWidth = Math.max(1.6, r * 0.06);
+      for (let k = 0; k < 2; k++) {
+        const side = k === 0 ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(side * r * 0.3, 0);
+        ctx.quadraticCurveTo(side * r * 1.0, r * 0.2 + Math.sin(t * 4 + k) * r * 0.15, side * r * 1.15, r * 0.85);
+        ctx.stroke();
+      }
+    } else if (body === "aquatic") {
+      // fish / squid-like lower body
+      const wave = Math.sin(t * 4 + seed * 5) * r * 0.25;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.1, 0, r * 1.05, r * 0.62, 0, 0, TAU);
+      ctx.fill();
+      // tail fin
+      ctx.fillStyle = v.secondary;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, 0);
+      ctx.lineTo(-r * 1.7, -r * 0.55 + wave);
+      ctx.lineTo(-r * 1.45, 0);
+      ctx.lineTo(-r * 1.7, r * 0.55 + wave);
+      ctx.closePath();
+      ctx.fill();
+      // dorsal fin / crest
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -r * 0.5);
+      ctx.quadraticCurveTo(0, -r * 1.2, r * 0.45, -r * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      // face
+      ctx.fillStyle = v.accent;
+      ctx.beginPath();
+      ctx.arc(r * 0.48, -r * 0.14, r * 0.1, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = rgba("#ffffff", 0.5);
+      ctx.lineWidth = Math.max(1.4, r * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(r * 0.62, r * 0.12);
+      ctx.quadraticCurveTo(r * 0.3, r * 0.28, r * 0.1, r * 0.12);
+      ctx.stroke();
+    } else {
+      // fallback orb creature
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.9, 0, TAU);
+      ctx.fill();
+    }
+
+    // ---- SHARED FEATURES ----
+    // Eyes (drawn relative to a nominal head point for non-specialized bodies)
+    if (body !== "serpent" && body !== "flying" && body !== "beast" && body !== "aquatic" && body !== "plant" && body !== "object" && body !== "hybrid") {
+      const eyeCount = Math.max(1, Math.min(6, v.eyes ?? 2));
+      const ey = body === "humanoid" ? -r * 0.8 : body === "giant" ? -r * 0.78 : -r * 0.42;
+      if (body === "humanoid") {
+        ctx.fillStyle = v.accent;
+        for (let k = 0; k < eyeCount; k++) {
+          const ex = (k - (eyeCount - 1) / 2) * r * 0.2 + r * 0.12;
+          ctx.beginPath();
+          ctx.arc(ex, ey, r * 0.075, 0, TAU);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = v.accent;
+        for (let k = 0; k < eyeCount; k++) {
+          const a = (k / eyeCount) * TAU + 0.4;
+          const rad = k === 0 ? 0 : r * 0.28;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rad + r * 0.1, ey + Math.sin(a) * rad * 0.7, r * 0.09, 0, TAU);
+          ctx.fill();
+        }
+      }
+    }
+    // Extra eyes for multi-eyed creatures on specialized bodies
+    if ((v.eyes ?? 2) > 2 && (body === "beast" || body === "hybrid" || body === "serpent" || body === "flying")) {
+      ctx.fillStyle = v.accent;
+      const n = Math.min(6, v.eyes ?? 2);
+      for (let k = 1; k < n; k++) {
+        ctx.beginPath();
+        ctx.arc(r * 0.42, -r * (0.95 + k * 0.14), r * 0.07, 0, TAU);
+        ctx.fill();
+      }
+    }
+    // Fangs
+    if (v.fangs && (body === "humanoid" || body === "spirit" || body === "hybrid" || body === "beast")) {
+      ctx.fillStyle = "#f8f4e6";
+      const fy = body === "humanoid" ? -r * 0.68 : body === "hybrid" ? -r * 0.7 : body === "beast" ? -r * 0.12 : -r * 0.28;
+      const fx = body === "beast" || body === "hybrid" ? r * 1.05 : body === "spirit" ? r * 0.1 : r * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(fx - r * 0.12, fy);
+      ctx.lineTo(fx - r * 0.08, fy + r * 0.2);
+      ctx.lineTo(fx - r * 0.02, fy);
+      ctx.moveTo(fx + r * 0.06, fy);
+      ctx.lineTo(fx + r * 0.1, fy + r * 0.2);
+      ctx.lineTo(fx + r * 0.16, fy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Horns for bodies not already handling them
+    if (v.horns && (body === "humanoid" || body === "spirit" || body === "giant")) {
+      ctx.fillStyle = "#f4ecd8";
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s * r * 0.3, -r * 1.02);
+        ctx.quadraticCurveTo(s * r * 0.62, -r * 1.35, s * r * 0.86, -r * 1.25);
+        ctx.quadraticCurveTo(s * r * 0.52, -r * 1.18, s * r * 0.24, -r * 0.92);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // Crown for non-hybrid/giant bodies
+    if (v.crown && body !== "hybrid" && body !== "giant") {
+      const cy = body === "beast" ? -r * 0.75 : body === "serpent" ? -r * 0.85 : -r * 1.18;
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, cy);
+      ctx.lineTo(-r * 0.48, cy - r * 0.48);
+      ctx.lineTo(-r * 0.16, cy - r * 0.24);
+      ctx.lineTo(0, cy - r * 0.62);
+      ctx.lineTo(r * 0.16, cy - r * 0.24);
+      ctx.lineTo(r * 0.48, cy - r * 0.48);
+      ctx.lineTo(r * 0.42, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Flames on top
+    if (v.flames) {
+      for (let k = 0; k < 3; k++) {
+        const fx = (k - 1) * r * 0.36;
+        const fh = r * (0.7 + 0.25 * Math.sin(t * 11 + k * 2 + seed * 5));
+        const fg = ctx.createLinearGradient(fx, -r * 0.8, fx, -r * 0.8 - fh);
+        fg.addColorStop(0, rgba("#ff7a2a", 0.85));
+        fg.addColorStop(1, rgba("#ffe6a3", 0));
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(fx - r * 0.22, -r * 0.8);
+        ctx.quadraticCurveTo(fx - r * 0.1, -r * 0.8 - fh * 0.5, fx + Math.sin(t * 6 + k) * r * 0.12, -r * 0.8 - fh);
+        ctx.quadraticCurveTo(fx + r * 0.2, -r * 0.8 - fh * 0.4, fx + r * 0.22, -r * 0.8);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // Smoke wisps
+    if (v.smoke) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 3; k++) {
+        const a = t * 0.7 + k * 2.1 + seed * 4;
+        ctx.fillStyle = rgba("#c9b99a", 0.14);
+        ctx.beginPath();
+        ctx.arc(r * 0.55 + Math.cos(a) * r * 0.25, -r * 1.05 + Math.sin(a * 1.3) * r * 0.25, r * (0.22 + k * 0.06), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Floating orb
+    if (v.orb && body !== "object") {
+      const ox = Math.cos(t * 2.2 + seed * 5) * r * 1.25;
+      const oy = Math.sin(t * 2.6 + seed * 5) * r * 0.7 - r * 0.5;
+      const og = ctx.createRadialGradient(ox, oy, 1, ox, oy, r * 0.55);
+      og.addColorStop(0, rgba(v.accent, 0.85));
+      og.addColorStop(1, rgba(v.accent, 0));
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(ox, oy, r * 0.55, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ox, oy, r * 0.12, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Boss crown / legendary shimmer ring on the ground
+    if (e.isBoss) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = rgba(v.accent, 0.35);
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 12]);
+      ctx.lineDashOffset = -this.ambient * 30;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + r * 0.82, r * 1.45, r * 0.5, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
     }
   }

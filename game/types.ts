@@ -1,5 +1,21 @@
 export type Language = "en" | "tl";
 
+/** Localized text block. Tagalog is optional and falls back to English. */
+export interface L {
+  en: string;
+  tl?: string;
+}
+
+export function loc(v: L | undefined | null, lang: Language): string {
+  if (!v) return "";
+  return (lang === "tl" ? v.tl : undefined) ?? v.en;
+}
+
+/** Build a localized string quickly: L(en) or L(en, tl). */
+export function Lx(en: string, tl?: string): L {
+  return tl ? { en, tl } : { en };
+}
+
 export type Phase =
   | "title"
   | "playing"
@@ -10,24 +26,51 @@ export type Phase =
 
 export type GameMode = "story" | "endless";
 
-export type MapId = "baryo" | "gubat";
+export type MapId =
+  | "baryo"
+  | "gubat"
+  | "dagat"
+  | "bundok"
+  | "latian"
+  | "lungsod";
 
-export type CharacterId =
-  | "babaylan"
-  | "bagani"
-  | "albularyo"
-  | "mandaragat"
-  | "paraluman";
+export type RegionId =
+  | "region1"
+  | "region2"
+  | "region3"
+  | "region4a"
+  | "mimaropa"
+  | "region5"
+  | "region6"
+  | "region7"
+  | "region8"
+  | "region9"
+  | "region10"
+  | "region11"
+  | "region12"
+  | "caraga"
+  | "ncr"
+  | "car"
+  | "barmm";
 
-export type ItemId =
-  | "anting"
-  | "salakot"
-  | "bayong"
-  | "bakya"
-  | "puso"
-  | "kandila";
+export type IslandGroup = "Luzon" | "Visayas" | "Mindanao";
 
-export type WeaponId = "sibat" | "kidlat" | "alibata" | "apoy" | "kulintang";
+/** Character, enemy, item and boss ids are open strings backed by content libraries. */
+export type CharacterId = string;
+
+export type ItemId = string;
+
+export type WeaponId =
+  | "sibat"
+  | "kidlat"
+  | "alibata"
+  | "apoy"
+  | "kulintang"
+  | "kampilan"
+  | "pana"
+  | "kris"
+  | "batingaw"
+  | "yelo";
 
 export type PassiveId =
   | "tapang"
@@ -36,23 +79,17 @@ export type PassiveId =
   | "alipato"
   | "galaw"
   | "balat"
-  | "puso";
+  | "puso"
+  | "kritiko"
+  | "sipsip"
+  | "lawak";
 
 export type UpgradeId = WeaponId | PassiveId;
 
-export type EnemyId =
-  | "tiyanak"
-  | "sigbin"
-  | "manananggal"
-  | "tikbalang"
-  | "kapre"
-  | "duwende"
-  | "nuno"
-  | "aswang"
-  | "mangkukulam"
-  | "haring_tikbalang";
+export type EnemyId = string;
 
-export type BossId = "kapre" | "haring_tikbalang";
+/** Any enemy can be a boss; only "kapre" and "haring_tikbalang" have recorded voice clips. */
+export type BossId = string;
 
 export type IconKey = WeaponId | PassiveId;
 
@@ -63,13 +100,7 @@ export type GearSlot = "weapon" | "armor" | "charm";
 /** 1–5 stars, 6 = Legendary */
 export type GearRarity = 1 | 2 | 3 | 4 | 5 | 6;
 
-export type GearDefId =
-  | "kampilan"
-  | "sibat"
-  | "baluti"
-  | "tapis"
-  | "agimat"
-  | "korona";
+export type GearDefId = string;
 
 export interface GearInstance {
   id: string;
@@ -87,6 +118,8 @@ export interface GearStatMods {
   pickupPct?: number;
   xpPct?: number;
   regenFlat?: number;
+  critPct?: number;
+  lifestealPct?: number;
 }
 
 /** Final multipliers/bonuses applied to a hero at the start of a run */
@@ -99,6 +132,22 @@ export interface HeroBonuses {
   pickupMul: number;
   xpMul: number;
   regen: number;
+  /** Crit chance 0..1 */
+  critChance?: number;
+  /** Crit damage multiplier (1.75 = +75%) */
+  critMul?: number;
+  /** Fraction of damage dealt returned as HP (0..0.3) */
+  lifesteal?: number;
+  /** Fraction of melee hit damage reflected to attacker (0..1) */
+  thorns?: number;
+  /** Multiplier on active-skill recharge speed */
+  activeRate?: number;
+  /** Multiplier on ultimate charge speed */
+  ultRate?: number;
+  /** Multiplier on gold earned */
+  goldMul?: number;
+  /** Multiplier on area / aura sizes */
+  areaMul?: number;
 }
 
 export type HeroVoiceKey = "start" | "levelup" | "boss" | "victory" | "defeat";
@@ -113,6 +162,9 @@ export interface WeaponLevelStats {
   radius?: number;
   speed?: number;
   knockback?: number;
+  stun?: number;
+  slow?: number;
+  arc?: number;
 }
 
 export interface UpgradeChoice {
@@ -143,11 +195,22 @@ export interface HudState {
   time: number;
   kills: number;
   weapons: HudWeapon[];
-  boss: { id: BossId; hp: number; maxHp: number } | null;
+  boss: { id: BossId; name?: string; hp: number; maxHp: number } | null;
   bossesLeft: number;
   reviveReady: boolean;
   mode: GameMode;
   mapId: MapId;
+  /** Dodge stamina 0..100 */
+  stamina?: number;
+  /** Active skill cooldown remaining (s) and total (s) */
+  activeCd?: number;
+  activeMax?: number;
+  /** Ultimate charge 0..1 */
+  ultCharge?: number;
+  /** Active shield HP (from skills / items) */
+  shield?: number;
+  /** Enemies defeated this run, by enemy id */
+  enemyKills?: Record<string, number>;
 }
 
 export interface RunConfig {
@@ -159,6 +222,8 @@ export interface RunConfig {
   relics: ItemId[];
   bonuses?: HeroBonuses;
   heroLevel?: number;
+  itemLevels?: Record<string, number>;
+  weaponMastery?: Record<string, number>;
 }
 
 export interface RunResult {
@@ -173,6 +238,16 @@ export interface RunResult {
   damageDealt: number;
   weapons: { id: WeaponId; level: number }[];
   revived: boolean;
+  /** Kills by enemy id — feeds bestiary discovery & achievements */
+  enemyKills?: Record<string, number>;
+  /** Boss enemy ids defeated during the run */
+  bossesDefeated?: string[];
+  /** Highest crit dealt */
+  topHit?: number;
+  /** Gold collected from loot drops in-run */
+  goldCollected?: number;
+  /** Region of the story (if any) */
+  regionId?: RegionId;
 }
 
 export interface RunRewards {
@@ -185,12 +260,22 @@ export interface RunRewards {
   unlockedCharacter?: CharacterId;
   chapterFirstClear: boolean;
   nextChapterId?: string;
+  /** Newly unlocked regions this run */
+  discoveredRegions?: RegionId[];
+  /** Newly seen enemies this run */
+  newEnemies?: string[];
+  /** Achievements newly completed (unclaimed) */
+  newAchievements?: string[];
+  /** Achievement reward gold automatically granted */
+  achievementGold?: number;
+  /** Gold picked up from loot coins during the run */
+  lootGold?: number;
 }
 
 export interface EngineCallbacks {
   onHud: (hud: HudState) => void;
   onPhase: (phase: Phase) => void;
-  onLevelUp: (choices: UpgradeChoice[], level: number) => void;
+  onLevelUp: (choices: UpgradeChoice[], level: number, locked?: UpgradeChoice[]) => void;
   onResult: (result: RunResult) => void;
   onVoice?: (text: string, kind: "hero" | "boss") => void;
 }

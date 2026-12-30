@@ -1,4 +1,4 @@
-import type { BossId, CharacterId, EnemyId, Language } from "./types";
+import type { BossId, CharacterId, EnemyId, Language, MapId } from "./types";
 import { Music, type MusicIntensity, type MusicScene } from "./music";
 
 type Wave = OscillatorType;
@@ -52,7 +52,17 @@ export type SoundName =
   | "back"
   | "tab"
   | "crit"
-  | "step";
+  | "step"
+  | "slash"
+  | "frost"
+  | "bell"
+  | "dodge"
+  | "active"
+  | "ultimate"
+  | "shield"
+  | "heal"
+  | "arrow"
+  | "boomerang";
 
 const THROTTLE: Partial<Record<SoundName, number>> = {
   shoot: 55,
@@ -78,6 +88,16 @@ const THROTTLE: Partial<Record<SoundName, number>> = {
   dash: 180,
   summon: 250,
   cast: 140,
+  slash: 70,
+  frost: 160,
+  bell: 260,
+  dodge: 140,
+  active: 200,
+  ultimate: 500,
+  shield: 200,
+  heal: 300,
+  arrow: 70,
+  boomerang: 120,
   castBabaylan: 140,
   castBagani: 140,
   castAlbularyo: 140,
@@ -549,6 +569,54 @@ export class Sfx {
           this.tone(110 + Math.random() * 20, 68, 0.045, "sine", 0.016);
           break;
         }
+        case "slash":
+          this.noise(0.11, 0.05, 0, "bandpass", 2400, 700, 1.6);
+          this.tone(520, 180, 0.09, "sawtooth", 0.03);
+          break;
+        case "frost":
+          this.tone(1760, 2640, 0.16, "sine", 0.032);
+          this.tone(2217, 1320, 0.2, "triangle", 0.024, 0.05);
+          this.noise(0.2, 0.025, 0, "highpass", 4200, 2600);
+          break;
+        case "bell":
+          this.tone(880, 880, 0.5, "sine", 0.05);
+          this.tone(1320, 1320, 0.42, "sine", 0.028, 0.01);
+          this.tone(1760, 1760, 0.3, "triangle", 0.018, 0.02);
+          break;
+        case "dodge":
+          this.noise(0.12, 0.04, 0, "bandpass", 1400, 500, 1.2);
+          this.tone(320, 720, 0.06, "sine", 0.022);
+          break;
+        case "active":
+          this.tone(523, 784, 0.1, "triangle", 0.045);
+          this.tone(784, 1046, 0.14, "sine", 0.038, 0.07);
+          this.noise(0.1, 0.03, 0, "bandpass", 1800, 900, 1.4);
+          break;
+        case "ultimate":
+          [261.63, 329.63, 392, 523.25].forEach((f, i) => {
+            this.tone(f, f * 1.5, 0.32, "sawtooth", 0.032, i * 0.05);
+            this.tone(f * 2, f * 2, 0.3, "sine", 0.02, i * 0.05);
+          });
+          this.noise(0.5, 0.05, 0.05, "bandpass", 1200, 300, 1.2);
+          this.tone(60, 44, 0.6, "sine", 0.06, 0.04);
+          break;
+        case "shield":
+          this.tone(196, 294, 0.22, "triangle", 0.04);
+          this.tone(294, 392, 0.18, "sine", 0.03, 0.08);
+          break;
+        case "heal":
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            this.tone(f, f, 0.24, "sine", 0.03, i * 0.07);
+          });
+          break;
+        case "arrow":
+          this.noise(0.06, 0.035, 0, "highpass", 2600, 1400);
+          this.tone(900, 480, 0.05, "triangle", 0.02);
+          break;
+        case "boomerang":
+          this.noise(0.18, 0.025, 0, "bandpass", 900, 1500, 3);
+          this.tone(420, 560, 0.12, "triangle", 0.018);
+          break;
       }
     } catch {
       /* audio is best-effort */
@@ -630,6 +698,25 @@ export class Sfx {
           this.noise(0.5, 0.055, 0, "lowpass", 420, 110);
           this.noise(0.05, 0.05, 0, "highpass", 2400, 1200);
           break;
+        default: {
+          // Procedural fallback cry for any new folklore creature: a short
+          // two-tone growl whose pitch/character is derived from its id.
+          let h = 0;
+          for (let i = 0; i < kind.length; i++) h = (h * 31 + kind.charCodeAt(i)) >>> 0;
+          const base = 130 + (h % 260);
+          const mode = h % 3;
+          if (mode === 0) {
+            this.tone(base, base * 0.5, 0.18, "sawtooth", 0.04);
+            this.noise(0.15, 0.03, 0, "bandpass", 700, 300, 1.5);
+          } else if (mode === 1) {
+            this.tone(base * 2, base * 1.1, 0.14, "triangle", 0.04);
+            this.tone(base * 1.7, base * 0.8, 0.12, "triangle", 0.028, 0.07);
+          } else {
+            this.tone(base, base * 0.35, 0.25, "square", 0.03);
+            this.noise(0.2, 0.035, 0, "lowpass", 500, 160);
+          }
+          break;
+        }
       }
     } catch {
       /* ignore */
@@ -663,6 +750,8 @@ export class Sfx {
       clip.onerror = () => {
         if (fallbackUrl && fallbackUrl !== url) {
           this.playClip(fallbackUrl, volume);
+        } else {
+          // No recording for this character/boss: stay silent, subtitles carry the line.
         }
       };
       this.stopVoice();
@@ -685,6 +774,15 @@ export class Sfx {
   /** Baked neural voiceline for the selected language (falls back to English). */
   voiceHero(heroId: CharacterId, key: string, lang: Language) {
     if (this.muted) return;
+    // Only the 5 legacy heroes have studio/neural recordings; new heroes use subtitles.
+    const voiced = [
+      "babaylan",
+      "bagani",
+      "albularyo",
+      "mandaragat",
+      "paraluman",
+    ];
+    if (!voiced.includes(heroId)) return;
     this.playClip(
       `/audio/vo/${lang}/${heroId}-${key}.mp3`,
       0.86,
@@ -694,6 +792,7 @@ export class Sfx {
 
   voiceBoss(bossId: BossId, key: "intro" | "death", lang: Language) {
     if (this.muted) return;
+    if (bossId !== "kapre" && bossId !== "haring_tikbalang") return;
     this.playClip(
       `/audio/vo/${lang}/${bossId}-${key}.mp3`,
       0.92,
@@ -766,6 +865,30 @@ export class Sfx {
           this.tone(360, 520, 0.12, "sawtooth", 0.045, 0.1);
           this.tone(520, 300, 0.14, "sawtooth", 0.04, 0.22);
           break;
+        default: {
+          // Deterministic vocal signature for every expanded creature.
+          let h = 0;
+          for (let i = 0; i < kind.length; i++) h = (h * 33 + kind.charCodeAt(i)) >>> 0;
+          const base = 90 + (h % 420);
+          const mode = h % 4;
+          if (mode === 0) {
+            this.tone(base, base * 0.55, 0.22, "sawtooth", 0.045);
+            this.noise(0.18, 0.04, 0, "bandpass", 460 + (h % 500), 240, 1.6);
+          } else if (mode === 1) {
+            this.tone(base, base * 1.5, 0.1, "triangle", 0.04);
+            this.tone(base * 1.3, base * 0.8, 0.12, "triangle", 0.034, 0.11);
+          } else if (mode === 2) {
+            this.tone(base * 0.7, base * 0.4, 0.34, "sine", 0.06);
+            this.tone(base * 0.6, base * 0.36, 0.28, "sine", 0.045, 0.28);
+            this.noise(0.3, 0.035, 0, "lowpass", 260, 110);
+          } else {
+            for (let i = 0; i < 3; i++) {
+              const f = base * (1.2 - i * 0.14);
+              this.tone(f, f * 0.8, 0.07, "square", 0.028, i * 0.075);
+            }
+          }
+          break;
+        }
       }
     } catch {
       /* ignore */
@@ -776,7 +899,7 @@ export class Sfx {
   /*  AMBIENCE                                                        */
   /* ---------------------------------------------------------------- */
 
-  startAmbience(mapId: "baryo" | "gubat") {
+  startAmbience(mapId: MapId) {
     if (typeof window === "undefined") return;
     if (!this.ctx || !this.master || !this.noiseBuf) return;
     if (this.ctx.state === "suspended") void this.ctx.resume();
@@ -786,7 +909,10 @@ export class Sfx {
     try {
       const ctx = this.ctx;
       const master = this.master;
-      const baryo = mapId === "baryo";
+      const baryo = mapId === "baryo" || mapId === "lungsod";
+      const sea = mapId === "dagat";
+      const marsh = mapId === "latian";
+      const highland = mapId === "bundok";
 
       // Layer 1: low wind / night air bed
       const src = ctx.createBufferSource();
@@ -856,7 +982,28 @@ export class Sfx {
           return;
         }
         tick += 1;
-        if (baryo) {
+        if (sea) {
+          // Rolling surf: slow filtered swells, then a hiss of foam.
+          if (tick % 3 === 0) {
+            this.noise(1.6, 0.06, 0.1, "lowpass", 520, 240);
+            this.noise(0.9, 0.02, 0.3, "bandpass", 1800, 1100, 0.8);
+          }
+          if (tick % 17 === 0) {
+            // Distant seabird
+            this.tone(1250, 980, 0.16, "sine", 0.018, 0.2);
+            this.tone(1320, 1020, 0.14, "sine", 0.014, 0.4);
+          }
+          if (tick % 23 === 0) {
+            // Fog bell across the water
+            this.tone(220, 219, 1.1, "sine", 0.024, 0.2);
+            this.tone(440, 440, 0.7, "sine", 0.01, 0.22);
+          }
+        } else if (baryo) {
+          if (mapId === "lungsod" && tick % 19 === 0) {
+            // Distant city hum and a far-off engine
+            this.noise(1.2, 0.03, 0.1, "lowpass", 180, 90);
+            this.tone(72, 66, 0.4, "sawtooth", 0.016, 0.2);
+          }
           // Crickets (varied chirp groups)
           const base = 3700 + Math.random() * 1000;
           const chirps = 2 + Math.floor(Math.random() * 4);
@@ -902,6 +1049,15 @@ export class Sfx {
             );
           }
         } else {
+          if (marsh && tick % 2 === 0) {
+            // Extra frogs & insect chorus in the marsh
+            this.tone(120 + Math.random() * 60, 82, 0.09, "sawtooth", 0.02, 0.1);
+            this.tone(142 + Math.random() * 40, 90, 0.08, "sawtooth", 0.016, 0.34);
+          }
+          if (highland && tick % 9 === 0) {
+            // Long mountain wind through pine terraces
+            this.noise(1.4, 0.03, 0.2, "bandpass", 420, 200, 1.1);
+          }
           // Forest insects
           if (tick % 2 === 0) {
             const base = 2500 + Math.random() * 600;
