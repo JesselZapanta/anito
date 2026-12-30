@@ -98,7 +98,8 @@ type Screen =
 const noopSubscribe = () => () => {};
 const getTouchClient = () =>
   window.matchMedia("(pointer: coarse)").matches ||
-  navigator.maxTouchPoints > 0;
+  navigator.maxTouchPoints > 0 ||
+  new URLSearchParams(window.location.search).get("touch") === "1";
 const getTouchServer = () => false;
 
 function formatTime(seconds: number): string {
@@ -515,12 +516,14 @@ export default function AnitoGame() {
       )}
 
       {isTouch && phase === "playing" && (
-        <div className="absolute bottom-6 left-5 z-30">
-          <TouchJoystick
-            label={t("hud.joystick")}
-            onMove={(x, y) => engineRef.current?.setJoystick(x, y)}
-            onEnd={() => engineRef.current?.setJoystick(0, 0)}
-          />
+        <div className="hud-zoom-layer hud-zoom-joystick">
+          <div className="pointer-events-none absolute bottom-6 left-5">
+            <TouchJoystick
+              label={t("hud.joystick")}
+              onMove={(x, y) => engineRef.current?.setJoystick(x, y)}
+              onEnd={() => engineRef.current?.setJoystick(0, 0)}
+            />
+          </div>
         </div>
       )}
 
@@ -725,7 +728,7 @@ function Hud({
   const accent = hero.castColor;
 
   return (
-    <>
+    <div className="hud-zoom-layer">
       {/* XP bar */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-2.5 bg-black/70">
         <div
@@ -819,7 +822,7 @@ function Hud({
       </div>
 
       {/* Top-right buttons */}
-      <div className="absolute right-3 top-4 z-30 flex items-center gap-2 sm:right-5 sm:top-5">
+      <div className="pointer-events-auto absolute right-3 top-4 z-30 flex items-center gap-2 sm:right-5 sm:top-5">
         <button
           type="button"
           onClick={onToggleFullscreen}
@@ -932,10 +935,18 @@ function Hud({
         <div className="pointer-events-none absolute bottom-5 right-3 z-30 flex items-end gap-2 sm:right-5 sm:gap-2.5">
           <button
             type="button"
-            onClick={onDodge}
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onDodge();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) onDodge();
+            }}
             aria-label={t("hud.dodge")}
             title={`${t("hud.dodge")} (Space)`}
-            className={`pointer-events-auto relative flex h-14 w-14 flex-col items-center justify-center rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
+            className={`pointer-events-auto relative flex h-14 w-14 touch-none select-none flex-col items-center justify-center rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
               canDodge
                 ? "border-[#8bead8]/70 bg-[#04100d]/85 text-[#c9fff5] hover:border-[#c9fff5]"
                 : "border-white/10 bg-black/60 text-white/30"
@@ -951,10 +962,18 @@ function Hud({
           </button>
           <button
             type="button"
-            onClick={onActive}
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onActive();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) onActive();
+            }}
             aria-label={t("hud.active")}
             title={`${loc(hero.active?.nameL, lang)} (E)`}
-            className={`pointer-events-auto relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
+            className={`pointer-events-auto relative flex h-16 w-16 touch-none select-none flex-col items-center justify-center overflow-hidden rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
               activeReady
                 ? "bg-[#04100d]/85 hover:brightness-110"
                 : "border-white/15 bg-black/65 text-white/55"
@@ -991,10 +1010,18 @@ function Hud({
           </button>
           <button
             type="button"
-            onClick={onUltimate}
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onUltimate();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) onUltimate();
+            }}
             aria-label={t("hud.ultimate")}
             title={`${loc(hero.ultimate?.nameL, lang)} (Q)`}
-            className={`pointer-events-auto relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
+            className={`pointer-events-auto relative flex h-16 w-16 touch-none select-none flex-col items-center justify-center overflow-hidden rounded-full border-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md transition active:scale-95 ${
               ultReady
                 ? "border-[#ffd166] bg-[#2a1f08]/90 text-[#ffe6a3] hover:brightness-110"
                 : "border-white/15 bg-black/65 text-[#f4ead2]/70"
@@ -1034,7 +1061,7 @@ function Hud({
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -1137,42 +1164,44 @@ function LevelUpOverlay({
   onChoose: (id: UpgradeId) => void;
 }) {
   return (
-    <section className="thin-scroll absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#020908]/72 px-3 py-5 backdrop-blur-[3px] sm:items-center sm:px-6 sm:py-8">
-      <div className="anim-pop-in w-full max-w-5xl">
-        <div className="text-center">
-          <p className="font-condensed text-base uppercase tracking-[0.42em] text-[#f2c14e]/85 sm:text-lg">
+    <section className="overlay-zoom absolute inset-0 z-40 flex flex-col overflow-hidden bg-[#020908]/78 px-2 py-2 backdrop-blur-[3px] sm:px-4 sm:py-3">
+      <div className="anim-pop-in mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col">
+        {/* Header stays slim; subtitle hides on short landscape */}
+        <div className="flex shrink-0 flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 text-center">
+          <p className="font-condensed text-sm uppercase leading-none tracking-[0.32em] text-[#f2c14e]/85 sm:text-base">
             {t("levelup.eyebrow", { n: level })}
           </p>
-          <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-wide text-[#fff3c4] drop-shadow-[0_4px_20px_rgba(242,193,78,0.25)] sm:text-4xl">
+          <h2 className="font-display text-2xl font-black uppercase leading-none tracking-wide text-[#fff3c4] drop-shadow-[0_4px_20px_rgba(242,193,78,0.25)] sm:text-3xl">
             {t("levelup.title")}
           </h2>
-          <p className="mt-1.5 text-xs text-[#e9dfc8]/65 sm:text-sm">
-            {t("levelup.sub")}
-          </p>
         </div>
+        <p className="levelup-sub mt-1 shrink-0 text-center text-xs text-[#e9dfc8]/65 sm:text-sm">
+          {t("levelup.sub")}
+        </p>
 
-        <div className="mt-4 grid gap-3 sm:mt-6 sm:gap-4 md:grid-cols-3">
+        {/* All three choices are visible at once and every card is a tap target */}
+        <div className="mt-2 flex min-h-0 flex-1 items-center justify-center sm:mt-3">
+        <div className="grid h-full max-h-[480px] w-full grid-cols-3 gap-2 sm:gap-3">
           {choices.map((c, i) => (
             <button
               key={c.id}
               type="button"
               onClick={() => onChoose(c.id)}
               style={{ animationDelay: `${i * 70}ms` }}
-              className="anim-card-in group relative flex flex-col overflow-hidden rounded-2xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#07120f] text-left shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition duration-200 hover:-translate-y-1 hover:border-[#f2c14e]/80 hover:shadow-[0_24px_70px_rgba(242,193,78,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f2c14e]"
+              className="anim-card-in group relative flex min-h-0 min-w-0 touch-manipulation flex-col overflow-hidden rounded-2xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#07120f] text-left shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition duration-200 hover:-translate-y-1 hover:border-[#f2c14e]/80 hover:shadow-[0_24px_70px_rgba(242,193,78,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f2c14e]"
             >
-              {/* Art header */}
-              <div className="relative h-28 w-full overflow-hidden sm:h-36">
+              <div className="levelup-art relative h-[30%] max-h-24 min-h-[48px] w-full shrink-0 overflow-hidden sm:max-h-36">
                 <Image
                   src={c.art}
                   alt=""
                   fill
                   unoptimized
-                  sizes="(max-width:768px) 100vw, 33vw"
+                  sizes="33vw"
                   className="object-cover object-center transition duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0c1b16] via-[#0c1b16]/15 to-transparent" />
                 <span
-                  className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] shadow-[0_4px_14px_rgba(0,0,0,0.5)] ${
+                  className={`absolute right-1.5 top-1.5 rounded-full px-2 py-0.5 text-[8.5px] font-extrabold uppercase tracking-[0.1em] shadow-[0_4px_14px_rgba(0,0,0,0.5)] sm:right-2.5 sm:top-2.5 sm:px-2.5 sm:py-1 sm:text-[10px] ${
                     c.isNew
                       ? "bg-[#f2c14e] text-[#1a0e03]"
                       : "border border-[#f2c14e]/45 bg-black/70 text-[#ffe6a3]"
@@ -1187,21 +1216,21 @@ function LevelUpOverlay({
                         to: c.nextLevel,
                       })}
                 </span>
-                <div className="absolute bottom-2 left-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#f2c14e]/75 bg-[#07120f]/90 text-[#ffe6a3] shadow-[0_6px_18px_rgba(0,0,0,0.6)] sm:h-12 sm:w-12">
-                  <UpgradeIcon icon={c.icon} className="h-5 w-5 sm:h-6 sm:w-6" />
+                <div className="levelup-icon absolute bottom-1.5 left-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#f2c14e]/75 bg-[#07120f]/90 text-[#ffe6a3] shadow-[0_6px_18px_rgba(0,0,0,0.6)] sm:bottom-2 sm:left-3 sm:h-11 sm:w-11">
+                  <UpgradeIcon icon={c.icon} className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col p-4 pt-3 sm:p-5 sm:pt-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-lg font-extrabold leading-tight text-[#fff3d6] sm:text-xl">
+              <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-2 pt-1.5 sm:p-4 sm:pt-3">
+                <div className="flex items-start justify-between gap-1.5">
+                  <h3 className="levelup-name font-display text-[15px] font-extrabold leading-tight text-[#fff3d6] sm:text-lg">
                     {c.name}
                   </h3>
-                  <div className="mt-1 flex shrink-0 gap-1">
+                  <div className="mt-1 flex shrink-0 gap-0.5">
                     {Array.from({ length: c.maxLevel }).map((_, idx) => (
                       <span
                         key={idx}
-                        className={`h-1.5 w-2.5 rounded-full ${
+                        className={`h-1.5 w-1.5 rounded-full sm:w-2 ${
                           idx < c.currentLevel
                             ? "bg-[#f2c14e]/55"
                             : idx === c.currentLevel
@@ -1212,21 +1241,21 @@ function LevelUpOverlay({
                     ))}
                   </div>
                 </div>
-                <p className="mt-1 text-[12px] italic text-[#f2c14e]/75 sm:text-[13px]">
+                <p className="levelup-tagline mt-0.5 text-[10.5px] italic leading-snug text-[#f2c14e]/75 sm:text-[12px]">
                   “{c.tagline}”
                 </p>
-                <div className="my-3 h-px w-full bg-gradient-to-r from-white/15 via-white/5 to-transparent" />
-                <p className="text-[14px] leading-snug text-[#f4ead2]/90 sm:text-[15px]">
+                <div className="levelup-divider my-1.5 h-px w-full shrink-0 bg-gradient-to-r from-white/15 via-white/5 to-transparent sm:my-2" />
+                <p className="levelup-desc text-[12px] leading-snug text-[#f4ead2]/90 sm:text-[13.5px]">
                   {c.desc}
                 </p>
 
-                <div className="mt-auto flex items-center justify-between pt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#f4ead2]/45">
+                <div className="levelup-meta mt-auto flex shrink-0 items-center justify-between pt-1.5 text-[8.5px] font-bold uppercase tracking-[0.18em] text-[#f4ead2]/45 sm:pt-3 sm:text-[10px]">
                   <span>
                     {c.kind === "weapon"
                       ? t("levelup.weapon")
                       : t("levelup.blessing")}
                   </span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-[11px] text-[#ffe6a3]/85">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/15 text-[10px] text-[#ffe6a3]/85 sm:h-6 sm:w-6 sm:text-[11px]">
                     {i + 1}
                   </span>
                 </div>
@@ -1234,7 +1263,8 @@ function LevelUpOverlay({
             </button>
           ))}
         </div>
-        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f4ead2]/40">
+        </div>
+        <p className="levelup-hint mt-1.5 shrink-0 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f4ead2]/40">
           {t("levelup.hint")}
         </p>
       </div>
@@ -1287,27 +1317,29 @@ function PausedOverlay({
   onTitle: () => void;
 }) {
   return (
-    <section className="thin-scroll absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#020908]/72 px-4 py-6 backdrop-blur-sm">
-      <div className="anim-pop-in w-full max-w-md rounded-3xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#06100d] p-6 text-center shadow-[0_30px_80px_rgba(0,0,0,0.6)] sm:p-7">
-        <p className="font-condensed text-base uppercase tracking-[0.42em] text-[#f2c14e]/85">
+    <section className="overlay-zoom absolute inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#020908]/72 px-3 py-2 backdrop-blur-sm">
+      <div className="pause-panel anim-pop-in w-full max-w-md rounded-3xl border border-[#f2c14e]/25 bg-gradient-to-b from-[#10231d] to-[#06100d] p-4 text-center shadow-[0_30px_80px_rgba(0,0,0,0.6)] sm:p-6">
+        <p className="font-condensed text-sm uppercase leading-none tracking-[0.36em] text-[#f2c14e]/85 sm:text-base">
           {t("pause.eyebrow")}
         </p>
-        <h2 className="mt-1 font-display text-3xl font-black text-[#fff3c4]">
+        <h2 className="mt-1 font-display text-2xl font-black leading-none text-[#fff3c4] sm:text-3xl">
           {t("pause.title")}
         </h2>
-        <p className="mt-2 text-sm text-[#e9dfc8]/65">{t("pause.sub")}</p>
+        <p className="pause-sub mt-1.5 text-xs text-[#e9dfc8]/65 sm:text-sm">
+          {t("pause.sub")}
+        </p>
 
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <div className="pause-stats mt-3 grid grid-cols-3 gap-1.5 sm:mt-4 sm:gap-2">
           <Stat label={t("pause.time")} value={formatTime(hud.time)} accent />
           <Stat label={t("pause.level")} value={`Lv ${hud.level}`} />
           <Stat label={t("pause.foes")} value={String(hud.kills)} />
         </div>
 
-        <div className="mt-6 flex flex-col gap-2.5">
+        <div className="pause-actions mt-3 flex flex-col gap-1.5 sm:mt-5 sm:gap-2">
           <button type="button" onClick={onResume} className="btn-gold-sm w-full">
             {t("pause.resume")}
           </button>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={onRestart} className="btn-ghost-sm w-full">
               {t("pause.restart")}
             </button>
@@ -1316,15 +1348,13 @@ function PausedOverlay({
             </button>
           </div>
         </div>
-        <p className="mt-4 text-[11px] text-[#f4ead2]/40">{t("pause.hint")}</p>
+        <p className="pause-hint mt-2.5 text-[11px] text-[#f4ead2]/40 sm:mt-4">
+          {t("pause.hint")}
+        </p>
       </div>
     </section>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  RESULT OVERLAY                                                     */
-/* ------------------------------------------------------------------ */
 
 function ResultOverlay({
   result,
@@ -1381,9 +1411,9 @@ function ResultOverlay({
     profile.bestTimes[`${result.mode}:${result.chapterId ?? result.mapId}`] ?? 0;
 
   return (
-    <section className="thin-scroll absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#020908]/78 px-3 py-5 backdrop-blur-[3px] sm:items-center sm:px-4 sm:py-6">
+    <section className="overlay-zoom absolute inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#020908]/82 px-2 py-2 backdrop-blur-[3px] sm:px-4 sm:py-3">
       <div
-        className={`anim-pop-in relative my-auto w-full max-w-2xl overflow-hidden rounded-3xl border p-5 text-center shadow-[0_30px_90px_rgba(0,0,0,0.65)] sm:p-7 ${
+        className={`result-panel anim-pop-in relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border text-center shadow-[0_30px_90px_rgba(0,0,0,0.65)] sm:rounded-3xl ${
           victory
             ? "border-[#f2c14e]/50 bg-gradient-to-b from-[#2a2109] via-[#101b14] to-[#06100d]"
             : "border-[#b3261e]/40 bg-gradient-to-b from-[#1f0d0c] via-[#0d1613] to-[#050c0b]"
@@ -1395,253 +1425,252 @@ function ResultOverlay({
           }`}
         />
 
-        <p className="font-condensed text-sm uppercase tracking-[0.42em] text-[#f2c14e]/85">
-          {eyebrow}
-        </p>
-        <h2
-          className={`mt-1.5 font-display text-4xl font-black uppercase leading-[1.02] sm:text-5xl ${
-            victory
-              ? "bg-gradient-to-b from-[#fff3c4] via-[#f2c14e] to-[#c47b1e] bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(242,193,78,0.25)]"
-              : "text-[#ffd9c9]"
-          }`}
-        >
-          {title}
-        </h2>
-        {profile.playerName && (
-          <p className="mt-1.5 font-display text-xs font-bold uppercase tracking-[0.34em] text-[#ffe6a3]/85">
-            — {profile.playerName} —
-          </p>
-        )}
-        <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#f4ead2]/75">
-          {text}
-        </p>
-
-        {victory && chapter && (
-          <div className="thin-scroll mx-auto mt-3 max-h-36 max-w-lg overflow-y-auto rounded-2xl border border-[#f2c14e]/20 bg-black/25 p-3.5 text-left">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80">
-              {t("result.outroTitle")}
+        {/* Header */}
+        <div className="result-head relative shrink-0 px-3 pb-1.5 pt-2 sm:px-6 sm:pb-2 sm:pt-4">
+          <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5">
+            <p className="font-condensed text-xs uppercase leading-none tracking-[0.34em] text-[#f2c14e]/85 sm:text-sm">
+              {eyebrow}
             </p>
-            <div className="mt-1.5 space-y-2 text-[13px] leading-relaxed text-[#f4ead2]/80">
-              {chapter.outroL.map((p, i) => (
-                <p key={i}>{loc(p, lang)}</p>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
-          <Stat label={t("result.statTime")} value={formatTime(result.time)} accent />
-          <Stat label={t("result.statLevel")} value={`Lv ${result.level}`} />
-          <Stat label={t("result.statKills")} value={String(result.kills)} />
-          <Stat label={t("result.statDamage")} value={formatCompact(result.damageDealt)} />
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-          {result.revived && (
-            <span className="rounded-full border border-[#ffe6a3]/30 bg-[#f2c14e]/10 px-2.5 py-1 text-[11px] font-semibold text-[#ffe6a3]">
-              {t("result.revived")}
-            </span>
-          )}
-          {result.weapons.map((w) => (
-            <span
-              key={w.id}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-[#f4ead2]/80"
-            >
-              {loc(WEAPONS[w.id].nameL, lang)}
-              {w.level > 1 ? ` · Lv ${w.level}` : ""}
-            </span>
-          ))}
-        </div>
-
-        {/* Rewards */}
-        <div className="mt-4 rounded-2xl border border-[#f2c14e]/25 bg-black/30 p-3.5 text-left sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#f2c14e]/80">
-              {t("result.rewards")}
-            </p>
-            <p className="font-condensed text-2xl leading-none tracking-wide text-[#ffe6a3]">
-              +{rewards.totalGold}{" "}
-              <span className="text-sm tracking-[0.14em] text-[#f4ead2]/60">
-                {t("common.gold")}
-              </span>
-            </p>
-          </div>
-          {(rewards.bonusGold > 0 || rewards.duplicateGold > 0) && (
-            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#f4ead2]/60">
-              <span>
-                {t("result.goldBase")}: +{rewards.baseGold}
-              </span>
-              {rewards.bonusGold > 0 && (
-                <span>
-                  {t("result.goldBonus")}: +{rewards.bonusGold}
-                </span>
-              )}
-              {rewards.duplicateGold > 0 && (
-                <span>
-                  {t("result.goldDuplicate")}: +{rewards.duplicateGold}
-                </span>
-              )}
-              {(rewards.lootGold ?? 0) > 0 && (
-                <span>
-                  {t("result.lootGold")}: +{rewards.lootGold}
-                </span>
-              )}
-            </div>
-          )}
-          {rewards.chapterFirstClear && (
-            <span className="mt-2 inline-flex rounded-full bg-[#f2c14e]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
-              {t("result.firstClear")}
-            </span>
-          )}
-          {(rewards.discoveredRegions?.length ?? 0) > 0 && (
-            <p className="mt-2 rounded-xl border border-[#8bead8]/30 bg-[#8bead8]/[0.07] px-3 py-2 text-left text-xs leading-relaxed text-[#c9fff5]">
-              {rewards
-                .discoveredRegions!.map((rid) =>
-                  t("result.regionDiscovered", { name: loc(REGIONS[rid]?.nameL, lang) }),
-                )
-                .join(" ")}
-            </p>
-          )}
-          {(rewards.newEnemies?.length ?? 0) > 0 && (
-            <p className="mt-2 text-left text-[11px] font-semibold text-[#ffe6a3]/85">
-              ✦ {t("result.newEnemies", { n: rewards.newEnemies!.length })}
-            </p>
-          )}
-          {(rewards.newAchievements?.length ?? 0) > 0 && (
-            <p className="mt-1.5 text-left text-[11px] font-semibold text-[#a9f2c8]">
-              ★{" "}
-              {t("result.newAchievements", {
-                n: rewards.newAchievements!.length,
-                gold: rewards.achievementGold ?? 0,
-              })}
-            </p>
-          )}
-
-          {item && (
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#7ee0a8]/30 bg-[#7ee0a8]/[0.07] p-2.5">
-              <Image
-                src={item.art}
-                alt=""
-                width={56}
-                height={56}
-                unoptimized
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
-              />
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a9f2c8]">
-                  {t("result.itemFound", { item: loc(item.nameL, lang) })}
-                </p>
-                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
-                  {loc(item.descL, lang)}
-                </p>
-              </div>
-            </div>
-          )}
-          {gear && gearDef && (
-            <div
-              className={`gear-frame mt-3 flex items-center gap-3 rounded-xl bg-[#081410] p-2.5 ${
-                gear.rarity >= 6 ? "gear-r6" : `gear-r${gear.rarity}`
+            <h2
+              className={`font-display text-2xl font-black uppercase leading-none sm:text-4xl ${
+                victory
+                  ? "bg-gradient-to-b from-[#fff3c4] via-[#f2c14e] to-[#c47b1e] bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(242,193,78,0.25)]"
+                  : "text-[#ffd9c9]"
               }`}
             >
-              <Image
-                src={gearDef.art}
-                alt=""
-                width={56}
-                height={56}
-                unoptimized
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
-              />
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
-                  {t("result.gearFound", { name: loc(gearDef.nameL, lang) })}
-                </p>
-                <p
-                  className={`font-condensed text-base leading-none tracking-wider rarity-t${gear.rarity}`}
-                >
-                  {rarityLabel(gear.rarity, lang)} ·{" "}
-                  {gearSlotName(gearDef.slot, lang)}
-                </p>
-                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
-                  {describeGear(gear, lang)}
-                </p>
-              </div>
-            </div>
-          )}
-          {hero && (
-            <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#f2c14e]/30 bg-[#f2c14e]/[0.07] p-2.5">
-              <Image
-                src={hero.art}
-                alt=""
-                width={56}
-                height={56}
-                unoptimized
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
-              />
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3]">
-                  {t("result.heroUnlocked", { name: loc(hero.nameL, lang) })}
-                </p>
-                <p className="mt-0.5 text-xs leading-snug text-[#f4ead2]/75">
-                  {loc(hero.perkL, lang)}
-                </p>
-              </div>
-            </div>
-          )}
-          {nextCh && rewards.chapterFirstClear && (
-            <p className="mt-2.5 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-[#ffe6a3]/90">
-              {t("result.chapterUnlocked", {
-                name: nextCh.isStory
-                  ? `#${nextCh.index} · ${loc(nextCh.titleL, lang)}`
-                  : `${t("story.chapterLabel", { n: nextCh.index })} · ${loc(nextCh.titleL, lang)}`,
-              })}
+              {title}
+            </h2>
+          </div>
+          {profile.playerName && (
+            <p className="result-player mt-1 font-display text-[10px] font-bold uppercase tracking-[0.3em] text-[#ffe6a3]/85 sm:text-xs">
+              — {profile.playerName} —
             </p>
           )}
+          <p className="result-text mx-auto mt-1 max-w-xl text-[11.5px] leading-snug text-[#f4ead2]/75 sm:mt-1.5 sm:text-sm sm:leading-relaxed">
+            {text}
+          </p>
         </div>
 
-        <p className="mt-3 text-[11px] text-[#f4ead2]/45">
-          {t("result.bestLine", {
-            best: formatTime(best),
-            runs: profile.totalRuns,
-            wins: profile.totalWins,
-          })}
-        </p>
+        {/* Scrollable details — the CTA bar below never scrolls away */}
+        <div className="thin-scroll result-body min-h-0 flex-1 overflow-y-auto px-3 pb-2 pt-1.5 sm:px-6 sm:pb-3">
+          <div className="result-stats grid grid-cols-4 gap-1.5 sm:gap-2">
+            <Stat label={t("result.statTime")} value={formatTime(result.time)} accent />
+            <Stat label={t("result.statLevel")} value={`Lv ${result.level}`} />
+            <Stat label={t("result.statKills")} value={String(result.kills)} />
+            <Stat label={t("result.statDamage")} value={formatCompact(result.damageDealt)} />
+          </div>
 
-        <div className="mt-4 flex flex-col items-center justify-center gap-2.5 sm:flex-row sm:flex-wrap">
+          {(result.revived || result.weapons.length > 0) && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+              {result.revived && (
+                <span className="rounded-full border border-[#ffe6a3]/30 bg-[#f2c14e]/10 px-2.5 py-1 text-[10px] font-semibold text-[#ffe6a3] sm:text-[11px]">
+                  {t("result.revived")}
+                </span>
+              )}
+              {result.weapons.map((w) => (
+                <span
+                  key={w.id}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-[#f4ead2]/80 sm:text-[11px]"
+                >
+                  {loc(WEAPONS[w.id].nameL, lang)}
+                  {w.level > 1 ? ` · Lv ${w.level}` : ""}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {victory && chapter && (
+            <div className="result-outro thin-scroll mx-auto mt-2 max-h-24 max-w-2xl overflow-y-auto rounded-xl border border-[#f2c14e]/20 bg-black/25 p-2.5 text-left sm:mt-2.5 sm:max-h-32 sm:p-3.5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80 sm:text-[10px]">
+                {t("result.outroTitle")}
+              </p>
+              <div className="mt-1 space-y-1.5 text-[12px] leading-relaxed text-[#f4ead2]/80 sm:mt-1.5 sm:space-y-2 sm:text-[13px]">
+                {chapter.outroL.map((p, i) => (
+                  <p key={i}>{loc(p, lang)}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Rewards */}
+          <div className="result-rewards mt-2 rounded-xl border border-[#f2c14e]/25 bg-black/30 p-2.5 text-left sm:mt-3 sm:rounded-2xl sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#f2c14e]/80 sm:text-[10px] sm:tracking-[0.26em]">
+                {t("result.rewards")}
+              </p>
+              <p className="font-condensed text-xl leading-none tracking-wide text-[#ffe6a3] sm:text-2xl">
+                +{rewards.totalGold}{" "}
+                <span className="text-xs tracking-[0.14em] text-[#f4ead2]/60 sm:text-sm">
+                  {t("common.gold")}
+                </span>
+              </p>
+            </div>
+            {(rewards.bonusGold > 0 || rewards.duplicateGold > 0) && (
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[10px] text-[#f4ead2]/60 sm:mt-1.5 sm:text-[11px]">
+                <span>
+                  {t("result.goldBase")}: +{rewards.baseGold}
+                </span>
+                {rewards.bonusGold > 0 && (
+                  <span>
+                    {t("result.goldBonus")}: +{rewards.bonusGold}
+                  </span>
+                )}
+                {rewards.duplicateGold > 0 && (
+                  <span>
+                    {t("result.goldDuplicate")}: +{rewards.duplicateGold}
+                  </span>
+                )}
+                {(rewards.lootGold ?? 0) > 0 && (
+                  <span>
+                    {t("result.lootGold")}: +{rewards.lootGold}
+                  </span>
+                )}
+              </div>
+            )}
+            {rewards.chapterFirstClear && (
+              <span className="mt-1.5 inline-flex rounded-full bg-[#f2c14e]/15 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#ffe6a3] sm:mt-2 sm:text-[10px]">
+                {t("result.firstClear")}
+              </span>
+            )}
+            {(rewards.discoveredRegions?.length ?? 0) > 0 && (
+              <p className="mt-1.5 rounded-lg border border-[#8bead8]/30 bg-[#8bead8]/[0.07] px-2.5 py-1.5 text-left text-[11px] leading-snug text-[#c9fff5] sm:mt-2 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs sm:leading-relaxed">
+                {rewards
+                  .discoveredRegions!.map((rid) =>
+                    t("result.regionDiscovered", { name: loc(REGIONS[rid]?.nameL, lang) }),
+                  )
+                  .join(" ")}
+              </p>
+            )}
+            {(rewards.newEnemies?.length ?? 0) > 0 && (
+              <p className="mt-1.5 text-left text-[10.5px] font-semibold text-[#ffe6a3]/85 sm:mt-2 sm:text-[11px]">
+                ✦ {t("result.newEnemies", { n: rewards.newEnemies!.length })}
+              </p>
+            )}
+            {(rewards.newAchievements?.length ?? 0) > 0 && (
+              <p className="mt-1 text-left text-[10.5px] font-semibold text-[#a9f2c8] sm:mt-1.5 sm:text-[11px]">
+                ★{" "}
+                {t("result.newAchievements", {
+                  n: rewards.newAchievements!.length,
+                  gold: rewards.achievementGold ?? 0,
+                })}
+              </p>
+            )}
+
+            {item && (
+              <div className="mt-2 flex items-center gap-2.5 rounded-lg border border-[#7ee0a8]/30 bg-[#7ee0a8]/[0.07] p-2 sm:mt-3 sm:rounded-xl sm:p-2.5">
+                <Image
+                  src={item.art}
+                  alt=""
+                  width={56}
+                  height={56}
+                  unoptimized
+                  className="h-10 w-10 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
+                />
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#a9f2c8] sm:text-[10px] sm:tracking-[0.18em]">
+                    {t("result.itemFound", { item: loc(item.nameL, lang) })}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/75 sm:text-xs">
+                    {loc(item.descL, lang)}
+                  </p>
+                </div>
+              </div>
+            )}
+            {gear && gearDef && (
+              <div
+                className={`gear-frame mt-2 flex items-center gap-2.5 rounded-lg bg-[#081410] p-2 sm:mt-3 sm:rounded-xl sm:p-2.5 ${
+                  gear.rarity >= 6 ? "gear-r6" : `gear-r${gear.rarity}`
+                }`}
+              >
+                <Image
+                  src={gearDef.art}
+                  alt=""
+                  width={56}
+                  height={56}
+                  unoptimized
+                  className="h-10 w-10 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
+                />
+                <div className="min-w-0">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ffe6a3] sm:text-[10px] sm:tracking-[0.18em]">
+                    {t("result.gearFound", { name: loc(gearDef.nameL, lang) })}
+                  </p>
+                  <p
+                    className={`font-condensed text-sm leading-none tracking-wider rarity-t${gear.rarity} sm:text-base`}
+                  >
+                    {rarityLabel(gear.rarity, lang)} ·{" "}
+                    {gearSlotName(gearDef.slot, lang)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/75 sm:text-xs">
+                    {describeGear(gear, lang)}
+                  </p>
+                </div>
+              </div>
+            )}
+            {hero && (
+              <div className="mt-2 flex items-center gap-2.5 rounded-lg border border-[#f2c14e]/30 bg-[#f2c14e]/[0.07] p-2 sm:mt-2.5 sm:rounded-xl sm:p-2.5">
+                <Image
+                  src={hero.art}
+                  alt=""
+                  width={56}
+                  height={56}
+                  unoptimized
+                  className="h-10 w-10 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
+                />
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ffe6a3] sm:text-[10px] sm:tracking-[0.18em]">
+                    {t("result.heroUnlocked", { name: loc(hero.nameL, lang) })}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#f4ead2]/75 sm:text-xs">
+                    {loc(hero.perkL, lang)}
+                  </p>
+                </div>
+              </div>
+            )}
+            {nextCh && rewards.chapterFirstClear && (
+              <p className="mt-2 rounded-lg border border-white/10 bg-black/25 px-2.5 py-1.5 text-[11px] text-[#ffe6a3]/90 sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs">
+                {t("result.chapterUnlocked", {
+                  name: nextCh.isStory
+                    ? `#${nextCh.index} · ${loc(nextCh.titleL, lang)}`
+                    : `${t("story.chapterLabel", { n: nextCh.index })} · ${loc(nextCh.titleL, lang)}`,
+                })}
+              </p>
+            )}
+          </div>
+
+          <p className="mt-2 text-[10px] text-[#f4ead2]/45 sm:mt-2.5 sm:text-[11px]">
+            {t("result.bestLine", {
+              best: formatTime(best),
+              runs: profile.totalRuns,
+              wins: profile.totalWins,
+            })}
+          </p>
+        </div>
+
+        {/* Pinned CTA bar: always visible, no scrolling required */}
+        <div className="result-cta flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-black/50 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
           {showNext ? (
             <>
               <button
                 type="button"
                 onClick={onNextChapter}
-                className="btn-gold-sm w-full sm:w-auto"
+                className="btn-gold-sm"
               >
                 <SwordsIcon className="h-4 w-4" />
                 {t("result.nextChapter")}
                 <ArrowRightIcon className="h-4 w-4" />
               </button>
-              <button
-                type="button"
-                onClick={onRetry}
-                className="btn-ghost-sm w-full sm:w-auto"
-              >
+              <button type="button" onClick={onRetry} className="btn-ghost-sm">
                 <RestartIcon className="h-4 w-4" />
                 {t("result.replay")}
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="btn-gold-sm w-full sm:w-auto"
-            >
+            <button type="button" onClick={onRetry} className="btn-gold-sm">
               <RestartIcon className="h-4 w-4" />
               {victory ? t("result.replay") : t("result.retry")}
             </button>
           )}
-          <button
-            type="button"
-            onClick={onShare}
-            className="btn-ghost-sm w-full sm:w-auto"
-          >
+          <button type="button" onClick={onShare} className="btn-ghost-sm">
             {copied ? (
               <CheckIcon className="h-4 w-4 text-[#7ee0a8]" />
             ) : (

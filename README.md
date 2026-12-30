@@ -177,6 +177,24 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   rotate-to-landscape prompt instead of a cramped portrait UI. Landscape phone
   layouts (844×390 and 667×375 verified) use a compact two-column title layout
   and short-height spacing for every menu.
+- **Large screens scale up**: menus, HUD, overlays and the title dock enlarge
+  automatically on big displays (`--ui-scale` 1.1 → 1.65 from 1280×680 up to
+  2800×1300); the title dock widens and plaques/labels grow at 1500×860+,
+  1850×960+ and 2200×1150+. Verified at 1280×720, 1600×900, 1920×1080 and
+  2560×1440 — nothing looks tiny and nothing overflows.
+- **In-game overlays fit; CTA is always visible**: the level-up overlay shows
+  all three cards side by side (no page scroll), the pause panel fits fully,
+  and game-over/victory pins its action bar at the bottom while only the
+  reward details scroll inside their own pane — players never scroll to reach
+  Play Again / Next Chapter / Retry.
+- **True multi-touch combat**: the joystick, Dodge, Active skill and Ultimate
+  use independent pointer IDs; action buttons fire on `pointerdown` with
+  `touch-action: none`, so holding the joystick with one thumb while tapping
+  dodge/skills/ultimate with the other works simultaneously. (`?touch=1`
+  forces the touch joystick on desktop for QA.)
+- **Victory crash fixed**: clearing a boss inside the projectile update loop
+  could empty the shot list mid-iteration and freeze the game before the
+  result screen; shot/enemy-projectile loops now tolerate mid-frame clears.
 - Responsive layouts tested from 667×375 landscape phones to 1920×1080
   desktop; no horizontal overflow; safe-area-aware viewport; touch joystick
   (bottom-left); large circular **Dodge / Active / Ultimate** buttons (bottom-

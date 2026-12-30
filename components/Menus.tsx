@@ -258,7 +258,7 @@ export function MenuFrame({
           <div className="absolute inset-0 bg-gradient-to-br from-[#04100d]/88 via-[#04100d]/94 to-[#04100d]" />
         </div>
       )}
-      <div className="relative mx-auto flex h-full w-full max-w-[1800px] flex-col px-3 pb-2.5 pt-2 sm:px-4 sm:pb-3 sm:pt-2.5">
+      <div className="menu-zoom relative mx-auto flex h-full w-full max-w-[1800px] flex-col px-3 pb-2.5 pt-2 sm:px-4 sm:pb-3 sm:pt-2.5">
         {children}
       </div>
     </section>

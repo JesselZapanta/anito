@@ -2982,6 +2982,8 @@ export class AnitoEngine {
     const p = this.player;
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const sh = this.shots[i];
+      // Victory / room transitions may clear the shot list mid-iteration.
+      if (!sh) continue;
       if (sh.boomerang) {
         const sp = Math.hypot(sh.vx, sh.vy) || 500;
         sh.traveled = (sh.traveled ?? 0) + sp * dt;
@@ -3968,6 +3970,8 @@ export class AnitoEngine {
     };
     for (let i = this.eshots.length - 1; i >= 0; i--) {
       const s = this.eshots[i];
+      // A revive (or ending) may clear enemy projectiles mid-iteration.
+      if (!s) continue;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;

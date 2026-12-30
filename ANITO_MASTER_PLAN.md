@@ -182,6 +182,7 @@ Filipino folklore survival game:
 | Result "new chapter unlocked" labeled stories as "Chapter 2" | story labels use `#index · title` |
 | Codex/Shop/Title copy outdated ("Ten creatures", "Relics work automatically") | i18n copy updated EN + TL |
 | `storyEncountersLabel`/other unused imports & lint warnings | cleaned; lint 0 warnings |
+| Boss killed during shot update froze the run before the result screen (`updateShots`: `this.shots[i]` undefined after victory cleared the array) | guard missing shot entries in `updateShots` / `updateEShots` loops when victory or revive clears projectiles mid-iteration |
 
 ## 6. Test Results (executed, not assumed)
 
@@ -273,3 +274,15 @@ Filipino folklore survival game:
   (583 passing), rebuilt, re-ran `tsc`/lint/build and browser QA at desktop
   1009×880, 1280×720, 1366×768, 1920×1080 and landscape-phone sizes 844×390 /
   667×375 plus portrait 390×844.
+- **2026-12-30 — Follow-up 3 (large-screen scale, mobile overlays, multi-touch)**:
+  Added `--ui-scale` zoom scaling for menus/HUD/overlays (1.12 → 1.65 from
+  1280×680 to 2800×1300) and big-screen title dock/plaque rules (verified
+  1280×720, 1536×864, 1600×900, 1920×1080, 2200×1200, 2560×1440 with zero
+  overflow). Reworked Level-up (all 3 cards fit side by side, no page scroll),
+  Pause (compact fit) and Result (pinned CTA footer, bounded details scroll);
+  verified on 667×375. Made Dodge/Active/Ultimate fire on `pointerdown` with
+  `touch-action: none` for true multi-touch alongside the joystick; simulated
+  simultaneous joystick + Active + Dodge with independent pointer IDs. Fixed
+  engine mid-iteration projectile clear crash at boss kill (victory now reaches
+  the result screen — verified with a full 2:20 victory on 667×375). Added
+  `?touch=1` QA override. tsc/lint/583 tests/build pass.
