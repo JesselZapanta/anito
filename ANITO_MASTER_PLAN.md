@@ -40,7 +40,7 @@ Filipino folklore survival game:
 | Regions | none | 17 with accurate PSGC geometry, folklore, landmarks, sources |
 | Achievements | none | 44 auto-granting |
 | Progression | profile v3 | profile v4 (migration, weapon mastery, exploration, bestiary, stats) |
-| Art | 43 SVG | 268 SVG (new heroes, items, enemies, weapons, passives, maps) |
+| Art | 43 SVG | 292 SVG (new heroes, items, enemies, weapons, passives, maps + 24 widescreen hero title backgrounds) |
 | SFX | 46 procedural | +10 (slash, frost, bell, dodge, active, ultimate, shield, heal, arrow, boomerang) |
 | Tests | none | `npm test` 576 assertions + browser QA |
 
@@ -113,7 +113,7 @@ Filipino folklore survival game:
 - [x] Expanded types + schemas
 - [x] Regions + achievements data
 - [x] Content libraries (enemies, characters, items, stories) authored & validated
-- [x] Art generated (268 SVGs, all referenced paths exist)
+- [x] Art generated (292 SVGs, all referenced paths exist)
 
 ### M1 — Content libraries — DONE
 - [x] 146 enemies, 17 regions covered (≥ 6 per region), 7 classes, 12 archetypes, sources
@@ -209,7 +209,7 @@ Filipino folklore survival game:
 | Items | ≥ 60 | 64 | 6 legacy + 58 new; 9 sets; 22 triggered; 5 rarities |
 | Regions | 17 | 17 | PSGC map shapes + folklore/landmarks/sources |
 | Achievements | 30–40 | 44 | auto-complete + gold rewards |
-| Art assets | — | 268 SVGs | all referenced files verified |
+| Art assets | - | 292 SVGs | all referenced files verified |
 | Weapons/Passives | — | 10 / 10 | new cards generated |
 
 ## 8. Known Limitations / Honest Caveats
@@ -297,3 +297,16 @@ Filipino folklore survival game:
   while Active started cooldown, Dodge spent stamina (100% → 72%) and Ultimate
   accepted input; releasing the joystick reset it to `translate(0px, 0px)`.
   tsc/lint/build pass.
+- **2026-12-30 — Follow-up 5 (active hero as title background)**: The landing
+  screen now uses the active hero as its full-bleed backdrop. Added
+  `scripts/gen-art-hero-bg.mjs` generating 24 widescreen 1600×900 backgrounds
+  (`public/art/characters/bg-<id>.svg`) that embed each hero's card scene into
+  a palette-matched cinematic backdrop (rings/rays, shards, hills, particles,
+  fade mask; works for legacy + new heroes). Reworked `TitleScreen`: removed the
+  old village key-art layer and keyed village props, added animated hero
+  background with crossfade/drift, hero-coloured aura, readability tints, and
+  replaced the thumbnail pill with a new hero nameplate (name, level,
+  archetype, region, prev/next arrows, click opens Character Hall). Verified
+  layout fits at 568×320, 667×375, 844×390, 960×600, 1024×600, 1280×650/720,
+  1366×768, 1536×864, 1600×900, 1920×1080, 2200×1200, 2560×1440 (0 overflow)
+  and visually checked Bantay, Mandirigma, Magsasaka, Manunulat, Babaylan.

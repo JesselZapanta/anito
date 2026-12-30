@@ -130,6 +130,21 @@ function fmtTime(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Hex colour -> rgba() string (used for the active hero's ambient glow). */
+function hexA(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const full =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h;
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return `rgba(242, 193, 78, ${alpha})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
 /* ------------------------------------------------------------------ */
 /*  SHARED CHROME                                                      */
 /* ------------------------------------------------------------------ */
@@ -338,28 +353,12 @@ function titleRand(seed: number): number {
 }
 
 /**
- * Scene overlays live in the 16:9 key-art coordinate space (0–100% of the
- * "stage" element), so every glow, eye and ember stays glued to the artwork
- * at any viewport size.
+ * Ambient scene overlays live in the 16:9 "stage" coordinate space (0–100% of
+ * the stage element) above the active hero's full-bleed background art.
  */
-const PAROL_GLOWS = [
-  { x: 9.375, y: 13.56, dur: 2.6, delay: 0 },
-  { x: 23.75, y: 16.22, dur: 3.1, delay: 0.5 },
-  { x: 38.125, y: 12.44, dur: 2.4, delay: 1.1 },
-  { x: 52.5, y: 15.56, dur: 2.9, delay: 0.2 },
-  { x: 65, y: 11.33, dur: 3.3, delay: 0.8 },
-];
-
-const KAPRE_EYES = [
-  { x: 73.25, y: 47.6, delay: 0 },
-  { x: 78, y: 47.6, delay: 0.35 },
-];
-
-const SMOKE_PUFFS = [0, 1.85, 3.7, 5.55];
-
-const TITLE_STARS = Array.from({ length: 30 }, (_, i) => ({
-  x: +(2 + titleRand(i + 1) * 66).toFixed(2),
-  y: +(2 + titleRand(i + 101) * 40).toFixed(2),
+const TITLE_STARS = Array.from({ length: 34 }, (_, i) => ({
+  x: +(2 + titleRand(i + 1) * 96).toFixed(2),
+  y: +(2 + titleRand(i + 101) * 46).toFixed(2),
   s: +(1.8 + titleRand(i + 201) * 2.2).toFixed(1),
   dur: +(2.4 + titleRand(i + 301) * 3.4).toFixed(2),
   delay: +(titleRand(i + 401) * 4.5).toFixed(2),
@@ -395,38 +394,6 @@ const TITLE_EMBERS = Array.from({ length: 18 }, (_, i) => ({
   delay: +(titleRand(i + 1601) * 8).toFixed(2),
   s: +(2.6 + titleRand(i + 1701) * 2.6).toFixed(1),
 }));
-
-const HERO_SPARKLES = [
-  { x: 40.5, y: 48.5, s: 13, dur: 2.8, delay: 0.2 },
-  { x: 47.5, y: 56, s: 10, dur: 3.4, delay: 1.1 },
-  { x: 50.5, y: 66, s: 15, dur: 3.0, delay: 0.6 },
-  { x: 38.2, y: 44.5, s: 9, dur: 2.6, delay: 1.6 },
-  { x: 27.6, y: 57, s: 11, dur: 3.6, delay: 0.9 },
-  { x: 46.5, y: 76, s: 12, dur: 3.1, delay: 2.0 },
-  { x: 26.5, y: 70, s: 10, dur: 2.9, delay: 0.4 },
-  { x: 53.5, y: 74.5, s: 9, dur: 3.3, delay: 1.4 },
-  { x: 41.5, y: 86, s: 11, dur: 2.7, delay: 2.4 },
-  { x: 30.5, y: 84.5, s: 9, dur: 3.5, delay: 0.7 },
-];
-
-const BUSH_EYES = [
-  {
-    x: 7.5,
-    y: 84.5,
-    eye: "#ff5a36",
-    glow: "rgba(255, 90, 54, 0.78)",
-    delay: 1.2,
-    dur: 11,
-  },
-  {
-    x: 91.5,
-    y: 85.5,
-    eye: "#ffd35e",
-    glow: "rgba(255, 200, 80, 0.78)",
-    delay: 5.4,
-    dur: 12,
-  },
-];
 
 /** Okir-inspired corner flourish for the mode plaques. */
 function PlaqueCorner({ className }: { className: string }) {
@@ -569,6 +536,8 @@ export function TitleScreen(
     isCharacterUnlocked(id, profile),
   );
   const activeHero = CHARACTERS[activeChar] ?? CHARACTERS["babaylan"];
+  const activeHeroLevel = getHeroLevel(profile, activeHero.id);
+  const activeHeroRegion = REGIONS[activeHero.regionId];
   const activeHeroIdx = Math.max(0, unlockedHeroes.indexOf(activeHero.id));
   const cycleHero = (dir: number) => {
     if (unlockedHeroes.length < 2) return;
@@ -757,121 +726,43 @@ export function TitleScreen(
 
   return (
     <section className="title-screen thin-scroll absolute inset-0 z-30 overflow-x-hidden overflow-y-auto">
-      {/* Animated key-art scene */}
+      {/* Full-bleed active hero background + ambient night effects */}
       <div
         ref={sceneRef}
-        className="title-scene pointer-events-none fixed inset-0 overflow-hidden"
+        className="title-scene title-scene-hero pointer-events-none fixed inset-0 overflow-hidden"
+        style={
+          {
+            "--hero-accent": activeHero.castColor,
+            "--hero-primary": activeHero.look?.primary ?? "#163d30",
+          } as CSSProperties
+        }
         aria-hidden="true"
       >
-        <div className="title-parallax">
-          {/* FAR — the illustration itself */}
-          <div className="title-layer title-layer-far">
-            <div className="title-cam">
-              <div className="title-stage">
-                <Image
-                  src="/art/title-key.svg"
-                  alt=""
-                  fill
-                  priority
-                  unoptimized
-                  draggable={false}
-                  sizes="100vw"
-                  className="title-art"
-                />
-              </div>
-            </div>
-          </div>
+        <div className="title-hero-bg" key={activeHero.id}>
+          <Image
+            src={`/art/characters/bg-${activeHero.id}.svg`}
+            alt=""
+            fill
+            priority
+            unoptimized
+            draggable={false}
+            sizes="100vw"
+            className="title-hero-bg-img"
+          />
+        </div>
+        <div
+          className="title-hero-aura"
+          style={{
+            background: `radial-gradient(58% 64% at 52% 44%, ${hexA(activeHero.castColor, 0.28)} 0%, ${hexA(activeHero.castColor, 0.08)} 44%, transparent 74%)`,
+          }}
+        />
+        <div className="title-hero-tint" />
 
-          {/* MID — lights, smoke, runes, mist and fireflies */}
+        <div className="title-parallax">
+          {/* MID — twinkling stars, shooting stars, mist and drifting fireflies */}
           <div className="title-layer title-layer-mid">
             <div className="title-cam">
               <div className="title-stage">
-                <div className="moon-halo" />
-                {PAROL_GLOWS.map((p, i) => (
-                  <span
-                    key={`parol-${i}`}
-                    className="parol-glow"
-                    style={
-                      {
-                        left: `${p.x}%`,
-                        top: `${p.y}%`,
-                        "--dur": `${p.dur}s`,
-                        "--delay": `${p.delay}s`,
-                      } as CSSProperties
-                    }
-                  />
-                ))}
-
-                {KAPRE_EYES.map((e, i) => (
-                  <span
-                    key={`kapre-eye-${i}`}
-                    className="kapre-eye"
-                    style={
-                      {
-                        left: `${e.x}%`,
-                        top: `${e.y}%`,
-                        animationDelay: `${e.delay}s`,
-                      } as CSSProperties
-                    }
-                  />
-                ))}
-                <span
-                  className="cigar-ember"
-                  style={{ left: "84.5%", top: "53.8%" }}
-                />
-                {SMOKE_PUFFS.map((delay, i) => (
-                  <span
-                    key={`smoke-${i}`}
-                    className="smoke-puff"
-                    style={
-                      {
-                        left: "85.2%",
-                        top: "49.5%",
-                        "--delay": `${delay}s`,
-                      } as CSSProperties
-                    }
-                  />
-                ))}
-
-                {/* Magic circle beneath the babaylan */}
-                <svg className="title-runes" viewBox="0 0 1600 900">
-                  <ellipse
-                    className="rune-flow rune-flow-a"
-                    cx="560"
-                    cy="812"
-                    rx="336"
-                    ry="56"
-                  />
-                  <ellipse
-                    className="rune-flow rune-flow-b"
-                    cx="560"
-                    cy="812"
-                    rx="398"
-                    ry="68"
-                  />
-                </svg>
-                <div className="hero-halo" />
-                <div className="orb-ring orb-ring-a" />
-                <div className="orb-ring orb-ring-b" />
-                <div className="orb-glow" />
-                {HERO_SPARKLES.map((s, i) => (
-                  <span
-                    key={`sparkle-${i}`}
-                    className="sparkle"
-                    style={
-                      {
-                        left: `${s.x}%`,
-                        top: `${s.y}%`,
-                        "--s": `${s.s}px`,
-                        "--dur": `${s.dur}s`,
-                        "--delay": `${s.delay}s`,
-                      } as CSSProperties
-                    }
-                  >
-                    ✦
-                  </span>
-                ))}
-
                 {TITLE_STARS.map((s, i) => (
                   <span
                     key={`star-${i}`}
@@ -901,30 +792,8 @@ export function TitleScreen(
                     }
                   />
                 ))}
-
                 <div className="mist-band mist-a" />
                 <div className="mist-band mist-b" />
-
-                {BUSH_EYES.map((b, i) => (
-                  <span
-                    key={`bush-eyes-${i}`}
-                    className="bush-eyes"
-                    style={
-                      {
-                        left: `${b.x}%`,
-                        top: `${b.y}%`,
-                        "--eye": b.eye,
-                        "--eye-glow": b.glow,
-                        "--delay": `${b.delay}s`,
-                        "--dur": `${b.dur}s`,
-                      } as CSSProperties
-                    }
-                  >
-                    <i />
-                    <i />
-                  </span>
-                ))}
-
                 {TITLE_FIREFLIES.map((f, i) => (
                   <span
                     key={`firefly-${i}`}
@@ -946,7 +815,7 @@ export function TitleScreen(
             </div>
           </div>
 
-          {/* NEAR — foreground embers and big fireflies */}
+          {/* NEAR — foreground fireflies and rising embers */}
           <div className="title-layer title-layer-near">
             <div className="title-cam">
               <div className="title-stage">
@@ -989,8 +858,7 @@ export function TitleScreen(
         </div>
 
         <div className="title-shade-top" />
-        <div className="title-mobile-fade" />
-        <div className="title-shade-bottom" />
+        <div className="title-hero-tint-bottom" />
         <div className="title-vignette" />
       </div>
 
@@ -1130,55 +998,54 @@ export function TitleScreen(
             </span>
           </div>
 
-          {/* Current hero (persisted) — switch inline with the arrows, no per-game picking */}
-          <div className="title-active flex w-fit max-w-full items-center gap-2 rounded-2xl border border-[#f2c14e]/30 bg-[#03100d]/75 px-2.5 py-1.5 text-left backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => cycleHero(-1)}
-              disabled={unlockedHeroes.length < 2}
-              aria-label={t("title.switchHero")}
-              title={t("title.switchHero")}
-              className="title-switch flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg leading-none text-[#ffe6a3] transition hover:border-[#f2c14e] disabled:opacity-30"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpen("characters")}
-              title={t("hero.changeInHall")}
-              aria-label={t("hero.changeInHall")}
-              className="title-active-art-btn"
-            >
-              <Image
-                src={activeHero.art}
-                alt=""
-                width={44}
-                height={44}
-                unoptimized
-                className="title-active-art h-10 w-10 rounded-xl border border-[#f2c14e]/45 object-cover object-top"
-              />
-            </button>
-            <div className="min-w-0">
-              <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/80">
-                {t("title.activeHero")}
-              </p>
-              <p className="truncate font-display text-sm font-extrabold leading-tight text-[#fff3d6]">
-                {loc(activeHero.nameL, lang)}
-                <span className="ml-1 font-condensed text-[11px] font-normal tracking-wider text-[#ffe6a3]/75">
-                  · {t("title.heroLevel", { n: getHeroLevel(profile, activeHero.id) })}
+          {/* Active hero nameplate — the hero itself is the full-screen backdrop */}
+          <div className="title-hero-id">
+            <p className="title-hero-id-eyebrow">
+              <span className="title-hero-id-dot" />
+              <span>{t("title.activeHero")}</span>
+              <span className="title-hero-id-role">{activeHero.archetype}</span>
+            </p>
+            <div className="title-hero-id-row">
+              <button
+                type="button"
+                onClick={() => cycleHero(-1)}
+                disabled={unlockedHeroes.length < 2}
+                aria-label={t("title.switchHero")}
+                title={t("title.switchHero")}
+                className="title-hero-arrow"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpen("characters")}
+                title={t("hero.changeInHall")}
+                aria-label={t("hero.changeInHall")}
+                className="title-hero-open"
+              >
+                <span className="title-hero-name">
+                  {loc(activeHero.nameL, lang)}
                 </span>
-              </p>
+                <span className="title-hero-sub">
+                  <span className="title-hero-level">
+                    {t("title.heroLevel", { n: activeHeroLevel })}
+                  </span>
+                  <span className="title-hero-region">
+                    {loc(activeHeroRegion?.nameL, lang)}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => cycleHero(1)}
+                disabled={unlockedHeroes.length < 2}
+                aria-label={t("title.switchHero")}
+                title={t("title.switchHero")}
+                className="title-hero-arrow"
+              >
+                ›
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => cycleHero(1)}
-              disabled={unlockedHeroes.length < 2}
-              aria-label={t("title.switchHero")}
-              title={t("title.switchHero")}
-              className="title-switch flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg leading-none text-[#ffe6a3] transition hover:border-[#f2c14e] disabled:opacity-30"
-            >
-              ›
-            </button>
           </div>
         </div>
 

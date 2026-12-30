@@ -3192,3 +3192,435 @@ button {
     font-size: 15px;
   }
 }
+
+/* ================================================================== */
+/*  ACTIVE HERO AS TITLE BACKGROUND                                    */
+/* ================================================================== */
+.title-scene-hero {
+  background: #04100d;
+}
+.title-hero-bg {
+  position: absolute;
+  inset: -2%;
+  overflow: hidden;
+  transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -6px), 0);
+}
+.title-hero-bg-img {
+  object-fit: cover;
+  object-position: 68% 46%;
+  transform: scale(1.03);
+  transform-origin: 68% 46%;
+  animation:
+    titleHeroIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    titleHeroDrift 36s ease-in-out 1s infinite alternate;
+  will-change: transform, filter, opacity;
+  user-select: none;
+}
+@keyframes titleHeroIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.1);
+    filter: saturate(0.6) brightness(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+    filter: saturate(1.04) brightness(0.98);
+  }
+}
+@keyframes titleHeroDrift {
+  0% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(0, -0.8%, 0);
+  }
+}
+.title-hero-aura {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  opacity: 0.95;
+}
+.title-hero-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(2, 9, 8, 0.92) 0%,
+      rgba(2, 9, 8, 0.7) 16%,
+      rgba(2, 9, 8, 0.28) 36%,
+      rgba(2, 9, 8, 0.04) 54%,
+      rgba(2, 9, 8, 0.14) 74%,
+      rgba(2, 9, 8, 0.56) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(2, 9, 8, 0.66) 0%,
+      rgba(2, 9, 8, 0.08) 24%,
+      rgba(2, 9, 8, 0.04) 52%,
+      rgba(2, 9, 8, 0.62) 80%,
+      rgba(2, 9, 8, 0.95) 100%
+    );
+}
+.title-hero-tint-bottom {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46%;
+  background: linear-gradient(
+    to top,
+    rgba(2, 9, 8, 0.98) 0%,
+    rgba(2, 9, 8, 0.78) 30%,
+    rgba(2, 9, 8, 0.28) 68%,
+    rgba(2, 9, 8, 0) 100%
+  );
+}
+.title-scene-hero .title-shade-top {
+  height: 26%;
+  background: linear-gradient(
+    to bottom,
+    rgba(2, 9, 8, 0.78) 0%,
+    rgba(2, 9, 8, 0.22) 55%,
+    rgba(2, 9, 8, 0) 100%
+  );
+}
+.title-scene-hero .title-vignette {
+  background: radial-gradient(
+    120% 95% at 52% 42%,
+    rgba(1, 5, 5, 0) 44%,
+    rgba(1, 5, 5, 0.5) 100%
+  );
+  box-shadow: inset 0 0 130px 22px rgba(1, 5, 5, 0.5);
+}
+
+/* Active hero nameplate / selector on the landing screen */
+.title-hero-id {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 0;
+  padding: 8px 12px 9px 14px;
+  text-align: left;
+  border-radius: 0 16px 16px 0;
+  border-left: 3px solid var(--hero-accent, #f2c14e);
+  background: linear-gradient(
+    90deg,
+    rgba(3, 13, 11, 0.88) 0%,
+    rgba(3, 13, 11, 0.64) 62%,
+    rgba(3, 13, 11, 0.24) 100%
+  );
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(7px);
+}
+.title-hero-id-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: rgba(255, 230, 163, 0.85);
+  white-space: nowrap;
+}
+.title-hero-id-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--hero-accent, #f2c14e);
+  box-shadow: 0 0 10px var(--hero-accent, #f2c14e);
+}
+.title-hero-id-role {
+  padding-left: 7px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(244, 234, 210, 0.55);
+  letter-spacing: 0.16em;
+}
+.title-hero-id-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.title-hero-arrow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 230, 163, 0.3);
+  background: rgba(2, 10, 8, 0.55);
+  color: #ffe6a3;
+  font-size: 1.15rem;
+  line-height: 1;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+.title-hero-arrow:hover:not(:disabled) {
+  border-color: var(--hero-accent, #f2c14e);
+  background: rgba(242, 193, 78, 0.16);
+  transform: scale(1.06);
+}
+.title-hero-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.title-hero-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1px 4px 2px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.title-hero-open:hover {
+  filter: brightness(1.12);
+}
+.title-hero-name {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.25rem, 1.55vw, 1.7rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: #fff3d6;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+}
+.title-hero-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  min-width: 0;
+}
+.title-hero-level {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px 1px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 230, 163, 0.38);
+  background: rgba(242, 193, 78, 0.15);
+  font-family: var(--font-condensed);
+  font-size: 0.82rem;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  color: #ffe6a3;
+  white-space: nowrap;
+}
+.title-hero-region {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(244, 234, 210, 0.6);
+}
+
+@media (min-width: 960px) {
+  .title-screen .title-hero-id {
+    margin: 14px 0 0 8px;
+  }
+}
+
+/* Phone landscape: keep the hero art behind a legible left column */
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-hero-bg-img {
+    object-position: 66% 48%;
+  }
+  .title-hero-tint {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(2, 9, 8, 0.9) 0%,
+        rgba(2, 9, 8, 0.67) 25%,
+        rgba(2, 9, 8, 0.24) 43%,
+        rgba(2, 9, 8, 0.08) 62%,
+        rgba(2, 9, 8, 0.2) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(2, 9, 8, 0.44) 0%,
+        rgba(2, 9, 8, 0) 18%,
+        rgba(2, 9, 8, 0.04) 60%,
+        rgba(2, 9, 8, 0.82) 100%
+      );
+  }
+  .title-hero-tint-bottom {
+    height: 26%;
+    opacity: 0.55;
+  }
+  .title-screen .title-hero-id {
+    margin: 6px 0 0 4px;
+    padding: 5px 8px 5px 9px;
+    border-radius: 0 11px 11px 0;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    gap: 5px;
+    font-size: 7.5px;
+    letter-spacing: 0.17em;
+  }
+  .title-screen .title-hero-id-role {
+    display: none;
+  }
+  .title-screen .title-hero-id-row {
+    gap: 5px;
+    margin-top: 3px;
+  }
+  .title-screen .title-hero-arrow {
+    width: 23px;
+    height: 23px;
+    font-size: 0.92rem;
+  }
+  .title-screen .title-hero-open {
+    padding: 0 2px;
+  }
+  .title-screen .title-hero-name {
+    max-width: 132px;
+    font-size: 1rem;
+  }
+  .title-screen .title-hero-level {
+    padding: 1px 6px 0;
+    font-size: 0.66rem;
+  }
+  .title-screen .title-hero-region {
+    display: none;
+  }
+}
+
+/* Short desktop windows */
+@media (min-width: 960px) and (max-height: 700px) {
+  .title-screen .title-hero-id {
+    margin: 8px 0 0 8px;
+    padding: 5px 10px 6px 11px;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    font-size: 8px;
+  }
+  .title-screen .title-hero-id-row {
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .title-screen .title-hero-arrow {
+    width: 25px;
+    height: 25px;
+    font-size: 0.98rem;
+  }
+  .title-screen .title-hero-name {
+    max-width: 200px;
+    font-size: 1.12rem;
+  }
+  .title-screen .title-hero-level {
+    padding: 1px 6px 0;
+    font-size: 0.7rem;
+  }
+  .title-screen .title-hero-region {
+    display: none;
+  }
+}
+
+/* Large screens: scale the hero nameplate with the enlarged title */
+@media (min-width: 1500px) and (min-height: 860px) {
+  .title-screen .title-hero-id {
+    margin-top: 16px;
+    padding: 10px 16px 11px 18px;
+    border-left-width: 4px;
+    border-radius: 0 18px 18px 0;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    gap: 8px;
+    font-size: 10.5px;
+  }
+  .title-screen .title-hero-id-row {
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .title-screen .title-hero-arrow {
+    width: 36px;
+    height: 36px;
+    font-size: 1.35rem;
+  }
+  .title-screen .title-hero-open {
+    padding: 2px 5px 3px;
+  }
+  .title-screen .title-hero-name {
+    max-width: 320px;
+    font-size: clamp(1.55rem, 1.7vw, 2rem);
+  }
+  .title-screen .title-hero-level {
+    padding: 2px 10px 1px;
+    font-size: 1rem;
+  }
+  .title-screen .title-hero-region {
+    font-size: 11px;
+  }
+}
+@media (min-width: 1850px) and (min-height: 960px) {
+  .title-screen .title-hero-id {
+    margin-top: 18px;
+    padding: 12px 20px 13px 22px;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    font-size: 11.5px;
+  }
+  .title-screen .title-hero-arrow {
+    width: 42px;
+    height: 42px;
+    font-size: 1.55rem;
+  }
+  .title-screen .title-hero-name {
+    max-width: 380px;
+    font-size: 2.05rem;
+  }
+  .title-screen .title-hero-level {
+    font-size: 1.12rem;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1150px) {
+  .title-screen .title-hero-id {
+    margin-top: 22px;
+    padding: 16px 26px 17px 30px;
+    border-left-width: 5px;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .title-screen .title-hero-id-row {
+    gap: 14px;
+    margin-top: 8px;
+  }
+  .title-screen .title-hero-arrow {
+    width: 52px;
+    height: 52px;
+    font-size: 1.95rem;
+  }
+  .title-screen .title-hero-name {
+    max-width: 460px;
+    font-size: 2.5rem;
+  }
+  .title-screen .title-hero-level {
+    padding: 3px 12px 2px;
+    font-size: 1.3rem;
+  }
+  .title-screen .title-hero-region {
+    font-size: 13px;
+  }
+}
