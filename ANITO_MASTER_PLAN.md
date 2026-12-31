@@ -416,6 +416,14 @@ Filipino folklore survival game:
   mechanics tests (699 passing). Verified with headless Chrome CDP screenshots
   at 1009×880, 667×375 and 568×320: zero page overflow, dropdowns un-clipped,
   forge animation + result + sorting working.
+- **2026-12-31 — Follow-up 10 (map click fix)**: Clicking a region on the
+  Mapa did nothing because `setPointerCapture` on the SVG retargeted the click
+  event away from the region `<path>` handlers. Selection is now resolved on
+  `pointerup` using the region under the initial press (only when the pointer
+  did not drag >5px), with landmark pins set to `pointer-events: none`.
+  Verified with trusted CDP mouse events: click Central Luzon → selected,
+  drag from Central Visayas → selection unchanged, tap → selected, and
+  click after zoom → selected. tsc/lint/build pass.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);

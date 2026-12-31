@@ -86,6 +86,8 @@ export function WorldMapScreen(
     vbX: number;
     vbY: number;
     moved: boolean;
+    /** Region under the press — selected on pointer-up if the pointer did not drag. */
+    region: string | null;
   } | null>(null);
   const pinch = useRef<{ dist: number; cx: number; cy: number; w: number; h: number; x: number; y: number } | null>(null);
   const [view, setView] = useState({ x: 0, y: 0, w: PH_MAP_W, h: PH_MAP_H });
@@ -140,8 +142,21 @@ export function WorldMapScreen(
     zoomAt(factor, e.clientX, e.clientY);
   };
 
+  const regionAtPoint = (
+    clientX: number,
+    clientY: number,
+    target?: Element | null,
+  ): string | null => {
+    const direct = target
+      ?.closest?.("[data-region]")
+      ?.getAttribute("data-region");
+    if (direct) return direct;
+    const hit = document.elementFromPoint(clientX, clientY);
+    return hit?.closest?.("[data-region]")?.getAttribute("data-region") ?? null;
+  };
+
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    if ((e.target as Element).closest("[data-map-control]")) return;
+    if ((e.target as Element).closest?.("[data-map-control]")) return;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 1) {
@@ -151,6 +166,7 @@ export function WorldMapScreen(
         vbX: view.x,
         vbY: view.y,
         moved: false,
+        region: regionAtPoint(e.clientX, e.clientY, e.target as Element),
       };
       pinch.current = null;
     } else if (pointers.current.size === 2) {
@@ -211,13 +227,22 @@ export function WorldMapScreen(
     }
   };
 
-  const endPointer = (e: ReactPointerEvent<SVGSVGElement>) => {
+  // Selecting on pointer-up (instead of relying on the path's click event)
+  // keeps taps working even though pointer capture retargets the click to the
+  // <svg>: no drag movement + a pressed region = select that region.
+  const finishPointer = (
+    e: ReactPointerEvent<SVGSVGElement>,
+    cancelled: boolean,
+  ) => {
+    if (!pointers.current.has(e.pointerId)) return;
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
     if (pointers.current.size === 0) {
-      window.setTimeout(() => {
-        drag.current = null;
-      }, 0);
+      const d = drag.current;
+      drag.current = null;
+      if (!cancelled && d && !d.moved && d.region) {
+        setSelected(d.region as RegionId);
+      }
     }
   };
 
@@ -236,11 +261,6 @@ export function WorldMapScreen(
 
   const discoveredCount = profile.discoveredRegions.length;
   const chosenChar: CharacterId = isCharacterUnlocked(activeChar, profile) ? activeChar : "babaylan";
-
-  const handleRegionClick = (id: string) => {
-    if (drag.current?.moved) return;
-    setSelected(id as RegionId);
-  };
 
   return (
     <MenuFrame bg="/art/maps/map-dagat.svg">
@@ -344,9 +364,8 @@ export function WorldMapScreen(
               onWheel={onWheel}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
-              onPointerUp={endPointer}
-              onPointerCancel={endPointer}
-              onPointerLeave={endPointer}
+              onPointerUp={(e) => finishPointer(e, false)}
+              onPointerCancel={(e) => finishPointer(e, true)}
             >
               <defs>
                 <filter id="mapGlow" x="-40%" y="-40%" width="180%" height="180%">
@@ -389,7 +408,6 @@ export function WorldMapScreen(
                       vectorEffect="non-scaling-stroke"
                       className="cursor-pointer transition-[fill-opacity] duration-150"
                       filter={isSelected ? "url(#mapGlow)" : undefined}
-                      onClick={() => handleRegionClick(shape.id)}
                       onPointerEnter={() => setHover(shape.id as RegionId)}
                       onPointerLeave={() => setHover((h) => (h === shape.id ? null : h))}
                     />
@@ -405,7 +423,11 @@ export function WorldMapScreen(
                 const isSelected = selected === shape.id;
                 if (!discovered && !isSelected) return null;
                 return reg.landmarks.map((lm, i) => (
-                  <g key={shape.id + i} transform={`translate(${lm.x} ${lm.y})`}>
+                  <g
+                    key={shape.id + i}
+                    transform={`translate(${lm.x} ${lm.y})`}
+                    pointerEvents="none"
+                  >
                     <circle r={isSelected ? 13 : 8} fill={reg.color} opacity={0.25} />
                     <path
                       d="M0 -9 L7 0 L0 9 L-7 0 Z"
