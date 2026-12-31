@@ -401,6 +401,21 @@ Filipino folklore survival game:
   motion support. Verified desktop 1009×880 and phone 568×320/667×375/844×390
   (no page overflow; header fits EN + TL); buy/equip/upgrade/recruit/forge/
   train interactions verified. tsc/lint/build pass.
+- **2026-12-31 — Follow-up 9 (store navigation, forge mechanics, custom
+  sorting)**: Moved store tabs to a consistent full-width bar below the
+  title/wallet row (icons + subtitles, active gold state, compact on phones).
+  Added forge mechanics in `game/profile.ts`: `FORGE_TIERS` (Basic 110g,
+  Fine 260g Rare+, Master 520g Epic+), `forgeRarityOdds`, slot-focused
+  `rollGearDef(slot)`, minimum-rarity `rollRarity(min)`, and
+  `forgeGear({ slot, tier })`; Panday UI now has slot chips, tier buttons with
+  live odds + guarantee badge, possible-gear preview, dynamic cost and results
+  (verified Armor + Master → guaranteed Epic/legendary Armor piece). Added a
+  reusable custom `ShopDropdown` (no native `<select>`) and sorters for store
+  Relics (6 options), store Heroes (5 options) and Character Hall gear
+  inventory (4 options, opens upward). Added 21 EN/TL i18n keys + 7 forge
+  mechanics tests (699 passing). Verified with headless Chrome CDP screenshots
+  at 1009×880, 667×375 and 568×320: zero page overflow, dropdowns un-clipped,
+  forge animation + result + sorting working.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);

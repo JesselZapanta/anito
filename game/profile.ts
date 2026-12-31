@@ -1295,10 +1295,51 @@ export function upgradeItem(id: ItemId): boolean {
 /*  GEAR ACQUISITION                                                   */
 /* ------------------------------------------------------------------ */
 
-export function rollRarity(): GearRarity {
-  const entries = (Object.keys(RARITY_WEIGHTS) as unknown as string[]).map(
-    (k) => [Number(k) as GearRarity, RARITY_WEIGHTS[Number(k) as GearRarity]] as const,
-  );
+export type ForgeTierId = "basic" | "tempered" | "master";
+
+export interface ForgeTierDef {
+  id: ForgeTierId;
+  cost: number;
+  /** Lowest gear rarity this tier can roll. */
+  minRarity: GearRarity;
+}
+
+export const FORGE_TIER_ORDER: ForgeTierId[] = ["basic", "tempered", "master"];
+
+export const FORGE_TIERS: Record<ForgeTierId, ForgeTierDef> = {
+  basic: { id: "basic", cost: GEAR_FORGE_COST, minRarity: 1 },
+  tempered: { id: "tempered", cost: 260, minRarity: 3 },
+  master: { id: "master", cost: 520, minRarity: 4 },
+};
+
+export interface ForgeOptions {
+  /** Restrict the forged piece to one gear slot (default random). */
+  slot?: GearSlot | "random";
+  /** Rarity tier: higher tiers cost more and guarantee a minimum rarity. */
+  tier?: ForgeTierId;
+}
+
+/** Normalised drop chances (percent) for rarities allowed by a tier. */
+export function forgeRarityOdds(minRarity: GearRarity = 1): Record<GearRarity, number> {
+  const out: Record<GearRarity, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  let total = 0;
+  for (const key of Object.keys(RARITY_WEIGHTS)) {
+    const r = Number(key) as GearRarity;
+    if (r >= minRarity) total += RARITY_WEIGHTS[r];
+  }
+  if (total <= 0) return out;
+  for (const key of Object.keys(RARITY_WEIGHTS)) {
+    const r = Number(key) as GearRarity;
+    if (r >= minRarity) out[r] = Math.round((RARITY_WEIGHTS[r] / total) * 100);
+  }
+  return out;
+}
+
+export function rollRarity(minRarity: GearRarity = 1): GearRarity {
+  const entries = (Object.keys(RARITY_WEIGHTS) as unknown as string[])
+    .map((k) => [Number(k) as GearRarity, RARITY_WEIGHTS[Number(k) as GearRarity]] as const)
+    .filter(([rarity]) => rarity >= minRarity);
+  if (entries.length === 0) return 1;
   let total = 0;
   for (const [, w] of entries) total += w;
   let r = Math.random() * total;
@@ -1306,24 +1347,30 @@ export function rollRarity(): GearRarity {
     r -= w;
     if (r <= 0) return rarity;
   }
-  return 1;
+  return entries[0][0];
 }
 
-export function rollGearDef(): GearDefId {
-  return GEAR_ORDER[Math.floor(Math.random() * GEAR_ORDER.length)];
+export function rollGearDef(slot?: GearSlot | "random"): GearDefId {
+  const pool =
+    slot && slot !== "random"
+      ? GEAR_ORDER.filter((id) => GEARS[id].slot === slot)
+      : GEAR_ORDER;
+  const list = pool.length > 0 ? pool : GEAR_ORDER;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
-export function forgeGear(): { ok: boolean; gear?: GearInstance } {
+export function forgeGear(opts: ForgeOptions = {}): { ok: boolean; gear?: GearInstance } {
   const p = read();
-  if (p.gold < GEAR_FORGE_COST) return { ok: false };
+  const tier = FORGE_TIERS[opts.tier ?? "basic"] ?? FORGE_TIERS.basic;
+  if (p.gold < tier.cost) return { ok: false };
   const inst: GearInstance = {
     id: `g${p.nextGearId}`,
-    defId: rollGearDef(),
-    rarity: rollRarity(),
+    defId: rollGearDef(opts.slot),
+    rarity: rollRarity(tier.minRarity),
   };
   write({
     ...p,
-    gold: p.gold - GEAR_FORGE_COST,
+    gold: p.gold - tier.cost,
     gear: [...p.gear, inst],
     nextGearId: p.nextGearId + 1,
     stats: { ...p.stats, gearForged: p.stats.gearForged + 1 },

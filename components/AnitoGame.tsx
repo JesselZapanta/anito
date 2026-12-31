@@ -32,6 +32,7 @@ import {
   buyCharacter,
   buyItem,
   forgeGear,
+  type ForgeOptions,
   getHeroBonuses,
   getHeroLevel,
   getItemLevel,
@@ -493,8 +494,8 @@ export default function AnitoGame() {
     return ok;
   }, []);
 
-  const handleForge = useCallback(() => {
-    const res = forgeGear();
+  const handleForge = useCallback((opts?: ForgeOptions) => {
+    const res = forgeGear(opts);
     if (res.ok) {
       engineRef.current?.uiSound("forge");
       if (res.gear?.rarity === 6) {

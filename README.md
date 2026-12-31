@@ -183,21 +183,30 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
 - **Item levels 1–5** upgraded with gold (+20% effect per level).
 - **9 set bonuses**, all equippable within the four slots (verified by tests).
 - Shop (**Tindahan**) — redesigned for clarity and animated:
-  - header wallet (pops on gold change) + three tabs with subtitles: **Relics**
+  - header (title + wallet that pops on gold change) with a **consistent
+    full-width 3-tab bar underneath** with icons and subtitles: **Relics**
     (buy/equip/upgrade), **Heroes** (recruit/view kit), **Panday** (forge gear
     + weapon mastery).
   - **Relics**: clickable 4-slot loadout strip, search + owned/shop segmented
-    filter + slot chips with counts, animated card gallery, rare-colour detail
-    header, Effect / Special effect / Lore / Set bonus (with piece pips) and a
-    single clear CTA (Buy → Equip → Upgrade) with toast feedback.
-  - **Heroes**: progress header, animated hero cards showing price or owned +
-    level, detail with passive/active/ultimate, story-unlock hint, pinned
-    Recruit/Owned CTA + shortcut to Character Hall.
-  - **Panday**: animated forge stage (pulsing furnace glow, rising embers,
-    swinging hammer, shaking anvil, spark bursts, "Forging..." state, rarity
-    reveal on result), compact rarity-odds chips, gold-priced Forge button,
-    and a clearer Weapon Mastery panel (`Lv n/10`, 10-segment bars, +% damage,
-    animated train feedback, mastered count).
+    filter + slot chips with counts, **custom sort dropdown** (Default, Price
+    Low→High / High→Low, Rarity, Owned first, Name A–Z — no native `<select>`),
+    animated card gallery, rare-colour detail header, Effect / Special effect /
+    Lore / Set bonus (with piece pips) and a single clear CTA (Buy → Equip →
+    Upgrade) with toast feedback.
+  - **Heroes**: progress header with **custom sort dropdown** (Default, Price
+    Low→High / High→Low, Owned first, Name), animated hero cards showing price
+    or owned + level, detail with passive/active/ultimate, story-unlock hint,
+    pinned Recruit/Owned CTA + shortcut to Character Hall.
+  - **Panday (forge mechanics)**: choose **forge slot** (Random / Weapon /
+    Armor / Charm — restricts the drop pool and shows the possible gear) and
+    **forge tier** — Basic (110g, standard odds), Fine (260g, Rare or better),
+    Master (520g, Epic or better). Drop odds update live with the tier; the
+    animated stage has pulsing furnace glow, rising embers, swinging hammer,
+    shaking anvil, spark bursts, "Forging..." state and rarity-colour reveal.
+    Weapon Mastery panel shows `Lv n/10`, animated 10-segment bars, +% damage,
+    mastered count and train feedback.
+  - **Character Hall gear inventory** also has a custom sort dropdown (Rarity,
+    Newest, Gear slot, Name).
   - Tab/panel entrance animations, card hover/selection flashes, detail slide
     and success/error toasts; reduced-motion respected. No modal popups and no
     "load more" infinite scroll.

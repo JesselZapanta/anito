@@ -18,7 +18,7 @@ import {
   ENEMIES,
   ENEMY_ORDER,
   GEARS,
-  GEAR_FORGE_COST,
+  GEAR_ORDER,
   GEAR_SLOT_ORDER,
   ITEMS,
   ITEM_ORDER,
@@ -28,7 +28,6 @@ import {
   MAP_ORDER,
   MAX_HERO_LEVEL,
   RARITY_SELL,
-  RARITY_WEIGHTS,
   REGIONS,
   REGION_ORDER,
   STORY_ORDER,
@@ -58,6 +57,8 @@ import type {
 } from "@/game/types";
 import type { TFunc, UIKey } from "@/game/i18n";
 import {
+  FORGE_TIERS,
+  FORGE_TIER_ORDER,
   WEAPON_MAX_LEVEL,
   accountLevelInfo,
   activeItemSets,
@@ -67,6 +68,7 @@ import {
   equipItem,
   equippedBy,
   equippedGearForSlot,
+  forgeRarityOdds,
   getHeroBonuses,
   getHeroLevel,
   getItemLevel,
@@ -86,6 +88,8 @@ import {
   upgradeWeapon,
   weaponMasteryMul,
   weaponUpgradeCost,
+  type ForgeOptions,
+  type ForgeTierId,
   type Profile,
 } from "@/game/profile";
 import {
@@ -1313,6 +1317,125 @@ export function EndlessScreen(
 /*  SHOP SCREEN                                                        */
 /* ------------------------------------------------------------------ */
 
+type DropdownOption<T extends string> = {
+  value: T;
+  label: string;
+  hint?: string;
+};
+
+/** Custom accessible dropdown (no native <select>) used for store / gear sorting. */
+function ShopDropdown<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className = "",
+  menuAlign = "right",
+  menuDir = "down",
+}: {
+  value: T;
+  options: DropdownOption<T>[];
+  onChange: (v: T) => void;
+  label: string;
+  className?: string;
+  menuAlign?: "left" | "right";
+  menuDir?: "down" | "up";
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = options.find((o) => o.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={`shop-dd relative shrink-0 ${className}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${current.label}`}
+        className={`shop-dd-btn flex items-center gap-1 rounded-lg border px-2 py-1 text-left transition ${
+          open ? "shop-dd-btn-open" : ""
+        }`}
+      >
+        <span className="shop-dd-caption text-[8px] font-bold uppercase tracking-[0.12em] text-[#f4ead2]/40">
+          {label}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[10px] font-semibold text-[#fff3d6]">
+          {current.label}
+        </span>
+        <svg
+          viewBox="0 0 12 12"
+          className={`h-2.5 w-2.5 shrink-0 text-[#f2c14e] transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2.5 4.5 L6 8 L9.5 4.5" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label={label}
+          className={`shop-dd-menu absolute z-40 w-48 max-w-[72vw] rounded-xl border border-[#f2c14e]/30 bg-[#071511]/98 p-1 shadow-[0_18px_46px_rgba(0,0,0,0.65)] backdrop-blur-md ${
+            menuDir === "up" ? "bottom-[calc(100%+4px)]" : "top-[calc(100%+4px)]"
+          } ${menuAlign === "right" ? "right-0" : "left-0"}`}
+        >
+          {options.map((o) => {
+            const active = o.value === value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(o.value);
+                  setOpen(false);
+                }}
+                className={`shop-dd-opt flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[10.5px] font-semibold transition ${
+                  active ? "shop-dd-opt-active" : ""
+                }`}
+              >
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                {o.hint && (
+                  <span className="shrink-0 text-[8.5px] font-bold uppercase tracking-[0.08em] opacity-55">
+                    {o.hint}
+                  </span>
+                )}
+                {active && <CheckIcon className="h-3 w-3 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const SHOP_RARITY_COLOR: Record<number, string> = {
   1: "#c3ced2",
   2: "#86e6a8",
@@ -1331,7 +1454,7 @@ export function ShopScreen(
     onBack: () => void;
     onBuy: (id: ItemId) => boolean;
     onRecruit: (id: CharacterId) => boolean;
-    onForge: () => { ok: boolean; gear?: GearInstance };
+    onForge: (opts?: ForgeOptions) => { ok: boolean; gear?: GearInstance };
     onOpenCharacters?: () => void;
   },
 ) {
@@ -1371,6 +1494,14 @@ export function ShopScreen(
   const [forging, setForging] = useState(false);
   const [forgeAttempt, setForgeAttempt] = useState(0);
   const [forgeStamp, setForgeStamp] = useState(0);
+  const [forgeSlot, setForgeSlot] = useState<GearSlot | "random">("random");
+  const [forgeTier, setForgeTier] = useState<ForgeTierId>("basic");
+  const [itemSort, setItemSort] = useState<
+    "default" | "priceAsc" | "priceDesc" | "rarityDesc" | "ownedFirst" | "nameAsc"
+  >("default");
+  const [heroSort, setHeroSort] = useState<
+    "default" | "priceAsc" | "priceDesc" | "ownedFirst" | "nameAsc"
+  >("default");
   const [masteryFlash, setMasteryFlash] = useState<{
     id: WeaponId;
     ok: boolean;
@@ -1459,6 +1590,63 @@ export function ShopScreen(
       (it.descL.en ?? "").toLowerCase().includes(q)
     );
   });
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    const ia = ITEMS[a];
+    const ib = ITEMS[b];
+    if (!ia || !ib) return 0;
+    switch (itemSort) {
+      case "priceAsc":
+        return ia.cost - ib.cost || ia.rarity - ib.rarity;
+      case "priceDesc":
+        return ib.cost - ia.cost || ib.rarity - ia.rarity;
+      case "rarityDesc":
+        return ib.rarity - ia.rarity || ib.cost - ia.cost;
+      case "ownedFirst": {
+        const oa = profile.ownedItems.includes(a) ? 0 : 1;
+        const ob = profile.ownedItems.includes(b) ? 0 : 1;
+        return oa - ob || ia.rarity - ib.rarity;
+      }
+      case "nameAsc":
+        return loc(ia.nameL, lang).localeCompare(loc(ib.nameL, lang));
+      default:
+        return 0;
+    }
+  });
+  const sortedHeroes = [...CHARACTER_ORDER].sort((a, b) => {
+    const ca = CHARACTERS[a];
+    const cb = CHARACTERS[b];
+    if (!ca || !cb) return 0;
+    switch (heroSort) {
+      case "priceAsc":
+        return ca.price - cb.price;
+      case "priceDesc":
+        return cb.price - ca.price;
+      case "ownedFirst": {
+        const oa = isCharacterUnlocked(a, profile) ? 0 : 1;
+        const ob = isCharacterUnlocked(b, profile) ? 0 : 1;
+        return oa - ob || ca.price - cb.price;
+      }
+      case "nameAsc":
+        return loc(ca.nameL, lang).localeCompare(loc(cb.nameL, lang));
+      default:
+        return 0;
+    }
+  });
+  const itemSortOptions: DropdownOption<typeof itemSort>[] = [
+    { value: "default", label: t("shop.sortDefault") },
+    { value: "priceAsc", label: t("shop.sortPriceAsc") },
+    { value: "priceDesc", label: t("shop.sortPriceDesc") },
+    { value: "rarityDesc", label: t("shop.sortRarity") },
+    { value: "ownedFirst", label: t("shop.sortOwned") },
+    { value: "nameAsc", label: t("shop.sortName") },
+  ];
+  const heroSortOptions: DropdownOption<typeof heroSort>[] = [
+    { value: "default", label: t("shop.sortDefault") },
+    { value: "priceAsc", label: t("shop.sortPriceAsc") },
+    { value: "priceDesc", label: t("shop.sortPriceDesc") },
+    { value: "ownedFirst", label: t("shop.sortOwned") },
+    { value: "nameAsc", label: t("shop.sortName") },
+  ];
   const filtersActive =
     slotFilter !== "all" || ownFilter !== "all" || query.trim().length > 0;
   const item = ITEMS[selItem];
@@ -1489,7 +1677,17 @@ export function ShopScreen(
   const masteredCount = WEAPON_ORDER.filter(
     (wid) => getWeaponMastery(profile, wid) >= WEAPON_MAX_LEVEL,
   ).length;
-  const canForge = profile.gold >= GEAR_FORGE_COST;
+  const forgeTierDef = FORGE_TIERS[forgeTier];
+  const forgeTierCost = forgeTierDef.cost;
+  const forgeTierOdds = forgeRarityOdds(forgeTierDef.minRarity);
+  const forgePool = GEAR_ORDER.filter(
+    (id) => forgeSlot === "random" || GEARS[id].slot === forgeSlot,
+  );
+  const canForge = profile.gold >= forgeTierCost;
+  const forgeSlotOptions: (GearSlot | "random")[] = [
+    "random",
+    ...GEAR_SLOT_ORDER,
+  ];
 
   const handleBuy = () => {
     const ok = onBuy(selItem);
@@ -1538,7 +1736,7 @@ export function ShopScreen(
     setForgeFailed(false);
     setForging(true);
     setForgeAttempt((n) => n + 1);
-    const res = onForge();
+    const res = onForge({ slot: forgeSlot, tier: forgeTier });
     forgeTimer.current = window.setTimeout(
       () => {
         setForging(false);
@@ -1594,11 +1792,14 @@ export function ShopScreen(
         showGold={false}
       />
 
-      {/* Store header: title + wallet + main tabs */}
-      <div className="mb-1.5 flex shrink-0 items-center gap-1.5 sm:gap-2">
+      {/* Store header: title + wallet on top, full-width tabs below */}
+      <div className="mb-1 flex shrink-0 items-center gap-2">
         <h1 className="menu-title min-w-0 truncate text-base sm:text-xl lg:text-2xl">
           {t("shop.title")}
         </h1>
+        <span className="hidden text-[9px] font-bold uppercase tracking-[0.22em] text-[#f2c14e]/75 lg:inline">
+          {t("shop.eyebrow")}
+        </span>
         <span
           key={profile.gold}
           className="shop-gold-pop ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-[#f2c14e]/40 bg-[#f2c14e]/10 px-2.5 py-1 sm:px-3"
@@ -1611,30 +1812,34 @@ export function ShopScreen(
             {t("common.gold")}
           </span>
         </span>
-        <nav
-          className="shop-tabs flex shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-black/45 p-0.5 sm:gap-1 sm:p-1"
-          aria-label={t("shop.title")}
-        >
-          {tabs.map((tb) => (
-            <button
-              key={tb.id}
-              type="button"
-              onClick={() => changeTab(tb.id)}
-              aria-pressed={tab === tb.id}
-              className={`shop-tab flex items-center gap-1.5 rounded-full px-2 py-1.5 font-condensed uppercase leading-none tracking-[0.08em] transition sm:px-3 ${
-                tab === tb.id ? "shop-tab-active" : ""
-              }`}
-            >
+      </div>
+      <div
+        className="shop-tabs mb-1.5 flex shrink-0 items-stretch gap-1 rounded-2xl border border-white/10 bg-black/45 p-1"
+        role="tablist"
+        aria-label={t("shop.title")}
+      >
+        {tabs.map((tb) => (
+          <button
+            key={tb.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === tb.id}
+            onClick={() => changeTab(tb.id)}
+            className={`shop-tab flex flex-1 items-center justify-center gap-2 rounded-xl px-2 py-1.5 text-left font-condensed leading-none tracking-[0.06em] transition sm:px-3 ${
+              tab === tb.id ? "shop-tab-active" : ""
+            }`}
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-black/10">
               {tb.icon}
-              <span className="flex flex-col items-start leading-none">
-                <span className="text-[12px] sm:text-sm">{tb.label}</span>
-                <span className="shop-tab-sub hidden text-[7.5px] font-sans font-bold tracking-[0.06em] opacity-70 lg:inline">
-                  {tb.sub}
-                </span>
+            </span>
+            <span className="flex min-w-0 flex-col items-start">
+              <span className="text-[13px] uppercase sm:text-base">{tb.label}</span>
+              <span className="shop-tab-sub hidden text-[8px] font-sans font-bold normal-case tracking-[0.04em] opacity-75 sm:inline">
+                {tb.sub}
               </span>
-            </button>
-          ))}
-        </nav>
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* ============================ RELICS TAB ============================ */}
@@ -1682,7 +1887,7 @@ export function ShopScreen(
                           <span className="block truncate text-[11px] font-extrabold leading-tight text-[#fff3d6]">
                             {loc(def.nameL, lang)}
                           </span>
-                          <span className="flex items-center gap-1 text-[9px]">
+                          <span className="shop-slot-meta flex items-center gap-1 text-[9px]">
                             <span
                               className={`font-condensed tracking-wider rarity-t${def.rarity}`}
                             >
@@ -1794,9 +1999,16 @@ export function ShopScreen(
                       </button>
                     ))}
                   </div>
-                  <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#f4ead2]/40">
+                  <span className="hidden shrink-0 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#f4ead2]/40 xl:inline">
                     {t("shop.filterResults", { n: filteredItems.length })}
                   </span>
+                  <ShopDropdown
+                    value={itemSort}
+                    options={itemSortOptions}
+                    onChange={setItemSort}
+                    label={t("shop.sortLabel")}
+                    className="max-w-[48%]"
+                  />
                 </div>
               </div>
 
@@ -1817,7 +2029,7 @@ export function ShopScreen(
                     )}
                   </div>
                 ) : (
-                  filteredItems.map((id) => {
+                  sortedItems.map((id) => {
                     const it = ITEMS[id];
                     const owned = profile.ownedItems.includes(id);
                     const isWorn = worn.has(id);
@@ -2168,7 +2380,7 @@ export function ShopScreen(
         <div className="shop-panel grid min-h-0 flex-1 grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-2.5">
           <div className="pane flex min-h-0 flex-col overflow-hidden">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-2.5 py-1.5">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/80">
                   {t("shop.tabHeroes")}
                 </p>
@@ -2176,12 +2388,21 @@ export function ShopScreen(
                   {t("shop.heroesIntro")}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full border border-[#7ee0a8]/25 bg-[#7ee0a8]/10 px-2 py-0.5 font-condensed text-[11px] tracking-wider text-[#a9f2c8]">
-                {unlockedHeroCount}/{CHARACTER_ORDER.length}
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <ShopDropdown
+                  value={heroSort}
+                  options={heroSortOptions}
+                  onChange={setHeroSort}
+                  label={t("shop.sortLabel")}
+                  className="max-w-[130px]"
+                />
+                <span className="shrink-0 rounded-full border border-[#7ee0a8]/25 bg-[#7ee0a8]/10 px-2 py-0.5 font-condensed text-[11px] tracking-wider text-[#a9f2c8]">
+                  {unlockedHeroCount}/{CHARACTER_ORDER.length}
+                </span>
+              </div>
             </div>
             <div className="thin-scroll pane-scroll grid flex-1 auto-rows-min grid-cols-3 content-start gap-1.5 p-1.5 lg:grid-cols-4 xl:grid-cols-5">
-              {CHARACTER_ORDER.map((id) => {
+              {sortedHeroes.map((id) => {
                 const c = CHARACTERS[id];
                 const unlocked = isCharacterUnlocked(id, profile);
                 const active = id === selHero;
@@ -2415,32 +2636,101 @@ export function ShopScreen(
         <div className="shop-panel grid min-h-0 flex-1 grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-2.5">
           {/* Forge stage */}
           <div className="pane flex min-h-0 flex-col overflow-hidden">
-            <div className="flex shrink-0 flex-col gap-1 px-3 pt-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#ffb347]/85">
-                    {t("shop.eyebrow")}
-                  </p>
-                  <h2 className="font-display text-lg font-black leading-tight text-[#fff3c4] sm:text-xl">
-                    {t("shop.forgeTitle")}
-                  </h2>
-                </div>
-                <span className="short-hide hidden shrink-0 font-condensed text-[10px] uppercase tracking-[0.1em] text-[#f4ead2]/45 sm:inline">
-                  {t("shop.forgeShort")}
+            <div className="flex shrink-0 flex-col gap-1.5 px-2.5 pb-1 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="min-w-0 truncate font-display text-base font-black leading-tight text-[#fff3c4] sm:text-xl">
+                  {t("shop.forgeTitle")}
+                </h2>
+                <span className="shrink-0 rounded-full border border-[#ffb347]/30 bg-[#ffb347]/10 px-2 py-0.5 font-condensed text-[10px] uppercase tracking-[0.08em] text-[#ffd9a8]">
+                  {t(
+                    forgeTier === "basic"
+                      ? "shop.forgeTierBasicSub"
+                      : forgeTier === "tempered"
+                        ? "shop.forgeTierTemperedSub"
+                        : "shop.forgeTierMasterSub",
+                  )}
                 </span>
               </div>
-              <div className="thin-scroll chip-scroll flex items-center gap-1 overflow-x-auto pb-0.5">
-                {RARITY_KEYS.map((r) => (
-                  <span
-                    key={r}
-                    className={`shrink-0 rounded-full border border-white/10 bg-black/35 px-1.5 py-0.5 font-condensed text-[10px] leading-none tracking-wider ${rarityTextClass(r)}`}
-                  >
-                    {rarityLabel(r, lang)}{" "}
-                    <span className="text-[#f4ead2]/45">
-                      {RARITY_WEIGHTS[r]}%
-                    </span>
-                  </span>
-                ))}
+              <div className="flex items-center gap-1.5">
+                <span className="shop-ctl-label shrink-0">
+                  {t("shop.forgeSlot")}
+                </span>
+                <div className="thin-scroll chip-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+                  {forgeSlotOptions.map((sl) => (
+                    <button
+                      key={sl}
+                      type="button"
+                      disabled={forging}
+                      onClick={() => {
+                        setForgeSlot(sl);
+                        setForgeFailed(false);
+                      }}
+                      aria-pressed={forgeSlot === sl}
+                      className={`shop-chip shrink-0 ${
+                        forgeSlot === sl ? "shop-chip-active" : ""
+                      }`}
+                    >
+                      {sl === "random"
+                        ? t("shop.forgeSlotRandom")
+                        : gearSlotName(sl, lang)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div
+                className="grid grid-cols-3 gap-1"
+                role="group"
+                aria-label={t("shop.forgeTierLabel")}
+              >
+                {FORGE_TIER_ORDER.map((tid) => {
+                  const tr = FORGE_TIERS[tid];
+                  const active = forgeTier === tid;
+                  const afford = profile.gold >= tr.cost;
+                  return (
+                    <button
+                      key={tid}
+                      type="button"
+                      disabled={forging}
+                      onClick={() => {
+                        setForgeTier(tid);
+                        setForgeFailed(false);
+                      }}
+                      aria-pressed={active}
+                      className={`shop-tier flex flex-col items-center justify-center rounded-lg border px-1 py-1 text-center transition ${
+                        active ? "shop-tier-active" : ""
+                      } ${afford ? "" : "opacity-70"}`}
+                    >
+                      <span className="flex items-center gap-1 leading-none">
+                        <span className="font-condensed text-[12px] uppercase tracking-[0.05em] sm:text-[13px]">
+                          {t(
+                            tid === "basic"
+                              ? "shop.forgeTierBasic"
+                              : tid === "tempered"
+                                ? "shop.forgeTierTempered"
+                                : "shop.forgeTierMaster",
+                          )}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-0.5 font-condensed text-[10px] tracking-wider ${
+                            afford ? "opacity-75" : "text-[#ff9a8a]"
+                          }`}
+                        >
+                          <CoinIcon className="h-2.5 w-2.5" />
+                          {tr.cost}
+                        </span>
+                      </span>
+                      <span className="shop-tier-sub mt-0.5 text-[8px] font-semibold uppercase tracking-[0.05em] opacity-70">
+                        {t(
+                          tid === "basic"
+                            ? "shop.forgeTierBasicSub"
+                            : tid === "tempered"
+                              ? "shop.forgeTierTemperedSub"
+                              : "shop.forgeTierMasterSub",
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -2452,6 +2742,20 @@ export function ShopScreen(
               }`}
             >
               <div className="forge-glow" />
+              <div className="short-hide pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap items-center justify-center gap-1">
+                <span className="text-[8px] font-bold uppercase tracking-[0.16em] text-[#f4ead2]/40">
+                  {t("shop.forgeOdds")}
+                </span>
+                {RARITY_KEYS.filter((r) => forgeTierOdds[r] > 0).map((r) => (
+                  <span
+                    key={r}
+                    className={`rounded-full border border-white/10 bg-black/55 px-1.5 py-0.5 font-condensed text-[10px] leading-none tracking-wider ${rarityTextClass(r)}`}
+                  >
+                    {rarityLabel(r, lang)}{" "}
+                    <span className="text-[#fff3d6]/85">{forgeTierOdds[r]}%</span>
+                  </span>
+                ))}
+              </div>
               <div className="forge-embers" aria-hidden="true">
                 {Array.from({ length: 9 }).map((_, i) => (
                   <span
@@ -2552,7 +2856,7 @@ export function ShopScreen(
                     className="anim-forge-reveal flex w-full max-w-md items-center gap-3 text-left"
                   >
                     <div
-                      className={`gear-frame relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 sm:h-24 sm:w-24 ${gearFrameClass(forgeResult.rarity)}`}
+                      className={`gear-frame relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 sm:h-20 sm:w-20 xl:h-24 xl:w-24 ${gearFrameClass(forgeResult.rarity)}`}
                       style={{
                         boxShadow: `0 0 28px ${shopRarityColor(forgeResult.rarity)}66`,
                       }}
@@ -2592,9 +2896,40 @@ export function ShopScreen(
                     <p className="mt-2 font-display text-[13px] font-extrabold leading-snug text-[#fff3d6] sm:text-[15px]">
                       {t("shop.forgeIdle")}
                     </p>
-                    <p className="mt-0.5 text-[9.5px] leading-snug text-[#f4ead2]/50 sm:hidden">
-                      {t("shop.forgeShort")}
+                    <p className="forge-subline mt-0.5 text-[9.5px] leading-snug text-[#f4ead2]/55">
+                      {forgeSlot === "random"
+                        ? t("shop.forgeSlotRandom")
+                        : gearSlotName(forgeSlot, lang)}{" "}
+                      ·{" "}
+                      {t(
+                        forgeTier === "basic"
+                          ? "shop.forgeTierBasicSub"
+                          : forgeTier === "tempered"
+                            ? "shop.forgeTierTemperedSub"
+                            : "shop.forgeTierMasterSub",
+                      )}
                     </p>
+                    <div className="forge-pool short-hide mt-2.5 flex flex-wrap items-center justify-center gap-1">
+                      <span className="mr-1 text-[8px] font-bold uppercase tracking-[0.14em] text-[#f4ead2]/40">
+                        {t("shop.forgePool")}
+                      </span>
+                      {forgePool.map((gid) => (
+                        <span
+                          key={gid}
+                          title={loc(GEARS[gid].nameL, lang)}
+                          className="relative h-6 w-6 overflow-hidden rounded-md border border-white/15 bg-black/45"
+                        >
+                          <Image
+                            src={GEARS[gid].art}
+                            alt=""
+                            fill
+                            unoptimized
+                            sizes="28px"
+                            className="object-cover"
+                          />
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -2621,8 +2956,8 @@ export function ShopScreen(
                 {forging
                   ? t("shop.forging")
                   : forgeResult
-                    ? `${t("shop.forgeAgain")} · ${GEAR_FORGE_COST} ${t("common.gold")}`
-                    : t("shop.forgeBtn", { cost: GEAR_FORGE_COST })}
+                    ? `${t("shop.forgeAgain")} · ${forgeTierCost} ${t("common.gold")}`
+                    : t("shop.forgeBtn", { cost: forgeTierCost })}
               </button>
               {onOpenCharacters && forgeResult && !forging && (
                 <button
@@ -2793,6 +3128,9 @@ export function CharacterScreen(
   );
   const [pickSlot, setPickSlot] = useState<GearSlot | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [gearSort, setGearSort] = useState<
+    "rarity" | "newest" | "slot" | "name"
+  >("rarity");
 
   const sel = CHARACTERS[selectedId] ?? CHARACTERS["babaylan"];
   const unlocked = isCharacterUnlocked(selectedId, profile);
@@ -2836,6 +3174,33 @@ export function CharacterScreen(
     const v = sellGear(g.id);
     if (v > 0) onSound("sell");
   };
+
+  const sortedGear = [...profile.gear].sort((a, b) => {
+    const da = GEARS[a.defId];
+    const db = GEARS[b.defId];
+    switch (gearSort) {
+      case "newest":
+        return (
+          (parseInt(b.id.replace(/\D/g, ""), 10) || 0) -
+          (parseInt(a.id.replace(/\D/g, ""), 10) || 0)
+        );
+      case "slot":
+        return (
+          GEAR_SLOT_ORDER.indexOf(da.slot) - GEAR_SLOT_ORDER.indexOf(db.slot) ||
+          b.rarity - a.rarity
+        );
+      case "name":
+        return loc(da.nameL, lang).localeCompare(loc(db.nameL, lang));
+      default:
+        return b.rarity - a.rarity || loc(da.nameL, lang).localeCompare(loc(db.nameL, lang));
+    }
+  });
+  const gearSortOptions: DropdownOption<typeof gearSort>[] = [
+    { value: "rarity", label: t("shop.sortRarity") },
+    { value: "newest", label: t("shop.sortNewest") },
+    { value: "slot", label: t("shop.sortSlot") },
+    { value: "name", label: t("shop.sortName") },
+  ];
 
   const pickerOptions = pickSlot
     ? profile.gear.filter((g) => {
@@ -3215,20 +3580,29 @@ export function CharacterScreen(
                 {/* Inventory / slot picker */}
                 <div className="rounded-xl border border-white/10 bg-black/25 p-2">
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <p className="text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
+                    <p className="min-w-0 truncate text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#f2c14e]/75">
                       {pickSlot
                         ? t("char.pickForSlot", { slot: gearSlotName(pickSlot, lang) })
                         : `${t("char.inventory")} (${profile.gear.length})`}
                     </p>
-                    {pickSlot && (
+                    {pickSlot ? (
                       <button
                         type="button"
                         onClick={() => setPickSlot(null)}
-                        className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8bead8] hover:underline"
+                        className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8bead8] hover:underline"
                       >
                         {t("char.close")}
                       </button>
-                    )}
+                    ) : profile.gear.length > 0 ? (
+                      <ShopDropdown
+                        value={gearSort}
+                        options={gearSortOptions}
+                        onChange={setGearSort}
+                        label={t("shop.sortLabel")}
+                        menuDir="up"
+                        className="max-w-[160px]"
+                      />
+                    ) : null}
                   </div>
                   {pickSlot ? (
                     pickerOptions.length > 0 ? (
@@ -3270,7 +3644,7 @@ export function CharacterScreen(
                     )
                   ) : profile.gear.length > 0 ? (
                     <div className="thin-scroll grid max-h-28 grid-cols-1 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
-                      {profile.gear.map((g) => {
+                      {sortedGear.map((g) => {
                         const owner = equippedBy(profile, g.id);
                         return (
                           <div

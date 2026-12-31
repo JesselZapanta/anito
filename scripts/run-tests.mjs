@@ -406,6 +406,56 @@ p.unequipGear("babaylan", c.GEARS[forged.gear.defId].slot);
 const sellValue = p.sellGear(forged.gear.id);
 check(sellValue === c.RARITY_SELL[forged.gear.rarity], "sell value matches rarity", sellValue);
 
+// Forge mechanics: slot focus + rarity tiers
+check(
+  p.FORGE_TIER_ORDER.join(",") === "basic,tempered,master" &&
+    p.FORGE_TIERS.basic.cost === c.GEAR_FORGE_COST &&
+    p.FORGE_TIERS.basic.minRarity === 1 &&
+    p.FORGE_TIERS.tempered.minRarity === 3 &&
+    p.FORGE_TIERS.master.minRarity === 4,
+  "forge tiers define cost and minimum rarity",
+  p.FORGE_TIERS,
+);
+const temperedOdds = p.forgeRarityOdds(3);
+check(
+  temperedOdds[1] === 0 && temperedOdds[2] === 0 && temperedOdds[3] > temperedOdds[6] && temperedOdds[6] > 0,
+  "tempered odds exclude Common/Uncommon and keep Legendary possible",
+  temperedOdds,
+);
+const masterOdds = p.forgeRarityOdds(4);
+check(masterOdds[3] === 0 && masterOdds[4] > masterOdds[5] && masterOdds[6] > 0, "master odds start at Epic", masterOdds);
+let goldBeforeTempered = p.getProfile().gold;
+const temperedGear = p.forgeGear({ slot: "weapon", tier: "tempered" });
+check(
+  temperedGear.ok && c.GEARS[temperedGear.gear.defId].slot === "weapon" && temperedGear.gear.rarity >= 3,
+  "tempered weapon forge focuses the slot and guarantees Rare+",
+  temperedGear.gear,
+);
+check(
+  p.getProfile().gold === goldBeforeTempered - p.FORGE_TIERS.tempered.cost,
+  "tempered forge charges its tier cost",
+  { before: goldBeforeTempered, after: p.getProfile().gold },
+);
+let masterForgeOk = true;
+let masterForged = 0;
+for (let i = 0; i < 10; i++) {
+  const res = p.forgeGear({ slot: "charm", tier: "master" });
+  if (!res.ok || !res.gear) {
+    masterForgeOk = false;
+    break;
+  }
+  masterForged += 1;
+  if (c.GEARS[res.gear.defId].slot !== "charm" || res.gear.rarity < 4) masterForgeOk = false;
+}
+check(masterForgeOk && masterForged === 10, "master charm forges always yield Epic+ charms", masterForged);
+const gearSnapshot = JSON.stringify(p.getProfile());
+store.set("anito-profile-v2", JSON.stringify({ ...p.getProfile(), gold: 0 }));
+reloadProfile();
+const brokeForge = p.forgeGear({ slot: "weapon", tier: "master" });
+check(brokeForge.ok === false, "forge fails when gold is below the selected tier cost");
+store.set("anito-profile-v2", gearSnapshot);
+reloadProfile();
+
 // Hero upgrades & recruit
 const lvlB = p.getHeroLevel(p.getProfile(), "babaylan");
 const goldH = p.getProfile().gold;

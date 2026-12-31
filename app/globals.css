@@ -4697,3 +4697,187 @@ html[data-quality="low"] .plaque-slot::after {
     width: 0.8rem;
   }
 }
+
+/* ================================================================== */
+/*  STORE: CUSTOM DROPDOWN, SORT, FORGE TIER MECHANICS                 */
+/* ================================================================== */
+
+.shop-ctl-label {
+  font-family: var(--font-condensed);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: rgba(242, 193, 78, 0.75);
+}
+
+/* Custom dropdown (replaces native <select>) */
+.shop-dd-btn {
+  max-width: 100%;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.38);
+  color: rgba(244, 234, 210, 0.85);
+}
+.shop-dd-btn:hover,
+.shop-dd-btn-open {
+  border-color: rgba(242, 193, 78, 0.55);
+  background: rgba(242, 193, 78, 0.09);
+}
+.shop-dd-btn > span:nth-child(2) {
+  min-width: 0;
+}
+.shop-dd-menu {
+  transform-origin: top right;
+  animation: shopDdIn 0.16s ease-out both;
+}
+.shop-dd-opt {
+  color: rgba(244, 234, 210, 0.78);
+}
+.shop-dd-opt:hover {
+  background: rgba(242, 193, 78, 0.12);
+  color: #ffe6a3;
+}
+.shop-dd-opt-active,
+.shop-dd-opt-active:hover {
+  background: linear-gradient(180deg, rgba(242, 193, 78, 0.24), rgba(242, 193, 78, 0.08));
+  color: #ffe6a3;
+}
+@keyframes shopDdIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Forge tier buttons */
+.shop-tier {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.34);
+  color: rgba(244, 234, 210, 0.72);
+  transition:
+    border-color 0.15s ease,
+    background 0.18s ease,
+    color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+}
+.shop-tier:hover:not(:disabled) {
+  border-color: rgba(255, 179, 71, 0.55);
+  color: #ffe6a3;
+}
+.shop-tier:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.shop-tier:disabled {
+  cursor: default;
+}
+.shop-tier-active,
+.shop-tier-active:hover {
+  border-color: #ffb347;
+  color: #fff3d6;
+  background: linear-gradient(180deg, rgba(255, 157, 60, 0.3), rgba(110, 44, 16, 0.34));
+  box-shadow:
+    0 0 16px rgba(255, 140, 60, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Full-width tab bar consistency + responsive label sizing
+   (overrides earlier compact header rules) */
+.shop-tabs {
+  padding: 0.25rem;
+  gap: 0.25rem;
+}
+.shop-tabs .shop-tab {
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .shop-tabs .shop-tab {
+    gap: 0.35rem;
+    padding: 0.35rem 0.4rem;
+  }
+  .shop-tabs .shop-tab > span:last-child > span:first-child {
+    font-size: 12px;
+  }
+  .shop-tabs .shop-tab svg {
+    display: block;
+    height: 0.85rem;
+    width: 0.85rem;
+  }
+}
+@media (max-width: 620px) {
+  .shop-tabs .shop-tab {
+    gap: 0.25rem;
+    padding: 0.3rem 0.3rem;
+  }
+  .shop-tabs .shop-tab > span:last-child > span:first-child {
+    font-size: 11.5px;
+  }
+  .shop-tabs .shop-tab > span:first-child {
+    display: none;
+  }
+}
+
+/* Short landscape: compact store chrome so panes keep usable height */
+@media (max-height: 460px) {
+  .shop-tabs {
+    padding: 0.2rem;
+  }
+  .shop-tabs .shop-tab {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+  .shop-tab-sub {
+    display: none !important;
+  }
+  .shop-loadout .shop-slot-meta {
+    display: none;
+  }
+  .shop-loadout > div {
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+  }
+  .shop-loadout img {
+    height: 1.5rem;
+    width: 1.5rem;
+  }
+  .shop-tier-sub {
+    display: none;
+  }
+  .shop-tier {
+    padding-top: 0.22rem;
+    padding-bottom: 0.22rem;
+  }
+  .forge-stage {
+    min-height: 76px;
+  }
+  .forge-subline {
+    display: none;
+  }
+  .forge-emblem {
+    height: 2.4rem;
+    width: 2.4rem;
+  }
+  .forge-emblem svg {
+    height: 1.15rem;
+    width: 1.15rem;
+  }
+  .forge-emblem::before {
+    inset: -4px;
+  }
+  .forge-anvil-svg {
+    bottom: 3%;
+    width: 30%;
+    opacity: 0.52;
+  }
+  .forge-hammer-svg {
+    right: 6%;
+    top: 6%;
+    width: 17%;
+    max-width: 74px;
+  }
+}
