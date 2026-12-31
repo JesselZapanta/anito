@@ -242,7 +242,9 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   by an integrated hero nameplate (name, level, archetype, region, prev/next
   arrows, click to open Character Hall); the choice persists in the profile and
   is used by Story, Map and Endless. Ambient stars, fireflies, embers, aura
-  glow and readability gradients sit on top.
+  glow and readability gradients sit on top, and the mode menus sit in one
+  compact single-row dock at the bottom (six-tile bottom bar on phone
+  landscape) so the hero artwork stays clearly visible across the screen.
 - **Name lives in Profile**: the landing screen no longer shows a name field
   or the player's name. The top-left chip (avatar + "Profile" + Account Level)
   opens the Profile page, where the Display Name is edited (Overview tab);

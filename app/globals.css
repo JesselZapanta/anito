@@ -3695,3 +3695,431 @@ html[data-quality="low"] .title-hero-aura,
 html[data-quality="low"] .plaque-slot::after {
   animation: none !important;
 }
+
+/* ================================================================== */
+/*  LANDING VISIBILITY PASS: compact single-row dock + lighter tints   */
+/* ================================================================== */
+
+/* Lighter overlays so the hero artwork stays clearly visible */
+.title-hero-tint {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(2, 9, 8, 0.86) 0%,
+      rgba(2, 9, 8, 0.55) 15%,
+      rgba(2, 9, 8, 0.2) 34%,
+      rgba(2, 9, 8, 0.02) 52%,
+      rgba(2, 9, 8, 0.08) 74%,
+      rgba(2, 9, 8, 0.42) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(2, 9, 8, 0.55) 0%,
+      rgba(2, 9, 8, 0.04) 22%,
+      rgba(2, 9, 8, 0) 55%,
+      rgba(2, 9, 8, 0.3) 82%,
+      rgba(2, 9, 8, 0.72) 100%
+    );
+}
+.title-hero-tint-bottom {
+  height: 30%;
+  background: linear-gradient(
+    to top,
+    rgba(2, 9, 8, 0.78) 0%,
+    rgba(2, 9, 8, 0.38) 36%,
+    rgba(2, 9, 8, 0.08) 70%,
+    rgba(2, 9, 8, 0) 100%
+  );
+}
+.title-scene-hero .title-vignette {
+  background: radial-gradient(
+    125% 100% at 54% 44%,
+    rgba(1, 5, 5, 0) 52%,
+    rgba(1, 5, 5, 0.42) 100%
+  );
+  box-shadow: inset 0 0 110px 14px rgba(1, 5, 5, 0.4);
+}
+
+/* Desktop: all six plaques in one compact bottom row so the hero is visible */
+@media (min-width: 960px) {
+  .title-screen .title-dock {
+    max-width: 1180px;
+  }
+  .title-screen .title-cmdbar {
+    grid-template-columns: 1.45fr repeat(5, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+    gap: 10px;
+  }
+  .title-screen .plaque-slot-primary {
+    grid-column: auto;
+    grid-row: auto;
+    min-height: 0;
+  }
+  .title-screen .plaque-slot:last-child {
+    grid-column: auto;
+  }
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 112px;
+  }
+  .title-screen .plaque-label {
+    font-size: clamp(1.12rem, 1.3vw, 1.38rem);
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: clamp(1.5rem, 1.9vw, 1.9rem);
+  }
+  .title-screen .plaque-eyebrow {
+    font-size: 7.5px;
+    letter-spacing: 0.12em;
+  }
+  .title-screen .plaque-text {
+    left: 10px;
+    right: 8px;
+    bottom: 8px;
+    gap: 2px;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: 9px;
+    bottom: 9px;
+  }
+  .title-screen .plaque-slot-primary .plaque-eyebrow {
+    padding-right: 26px;
+    font-size: 8px;
+  }
+  .title-screen .plaque-star {
+    width: 44%;
+  }
+  .title-screen .plaque-key {
+    top: 5px;
+    right: 5px;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+}
+
+/* Short desktop windows: even slimmer dock */
+@media (min-width: 960px) and (max-height: 700px) {
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 86px;
+  }
+  .title-screen .plaque-label {
+    font-size: 1.02rem;
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: 1.32rem;
+  }
+  .title-screen .plaque-eyebrow,
+  .title-screen .plaque-pips {
+    display: none;
+  }
+  .title-screen .plaque-text {
+    left: 8px;
+    right: 6px;
+    bottom: 7px;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: auto;
+    bottom: 7px;
+    justify-content: flex-end;
+  }
+  .title-screen .plaque-key {
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .title-screen .title-cmdbar {
+    gap: 7px;
+  }
+}
+
+/* Big screens: single row but generous tile sizes */
+@media (min-width: 1500px) and (min-height: 860px) {
+  .title-screen .title-dock {
+    max-width: 1400px;
+  }
+  .title-screen .title-cmdbar {
+    gap: 12px;
+  }
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 126px;
+  }
+  .title-screen .plaque-label {
+    font-size: clamp(1.25rem, 1.35vw, 1.55rem);
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: clamp(1.75rem, 1.9vw, 2.15rem);
+  }
+  .title-screen .plaque-eyebrow {
+    font-size: 8.5px;
+  }
+  .title-screen .plaque-slot-primary .plaque-eyebrow {
+    font-size: 9px;
+  }
+  .title-screen .plaque-text {
+    left: 11px;
+    right: 9px;
+    bottom: 9px;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: 10px;
+    bottom: 10px;
+  }
+}
+@media (min-width: 1850px) and (min-height: 960px) {
+  .title-screen .title-dock {
+    max-width: 1520px;
+  }
+  .title-screen .title-cmdbar {
+    gap: 14px;
+  }
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 142px;
+  }
+  .title-screen .plaque-label {
+    font-size: 1.45rem;
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: 2.35rem;
+  }
+  .title-screen .plaque-eyebrow {
+    font-size: 9.5px;
+  }
+  .title-screen .plaque-slot-primary .plaque-eyebrow {
+    font-size: 10px;
+  }
+  .title-screen .plaque-text {
+    left: 12px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: 12px;
+    bottom: 12px;
+  }
+  .title-screen .plaque-key {
+    top: 7px;
+    right: 7px;
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1150px) {
+  .title-screen .title-dock {
+    max-width: 1820px;
+  }
+  .title-screen .title-cmdbar {
+    gap: 16px;
+  }
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 172px;
+  }
+  .title-screen .plaque-label {
+    font-size: 1.7rem;
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: 2.9rem;
+  }
+  .title-screen .plaque-eyebrow {
+    font-size: 11px;
+  }
+  .title-screen .plaque-slot-primary .plaque-eyebrow {
+    font-size: 11.5px;
+  }
+  .title-screen .plaque-text {
+    left: 15px;
+    right: 13px;
+    bottom: 13px;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: 14px;
+    bottom: 14px;
+  }
+  .title-screen .plaque-key {
+    top: 9px;
+    right: 9px;
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+}
+
+/* Phone landscape: hero art fills the top; one compact 6-tile bar at the bottom */
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-screen .title-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: 0;
+    row-gap: 2px;
+    padding: 5px 10px 7px;
+  }
+  .title-screen .title-top {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .title-screen .title-logo-wrap {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    justify-self: start;
+    max-width: 46%;
+    margin-top: 0;
+    padding-left: 2px;
+    text-align: left;
+  }
+  .title-screen .title-eyebrow {
+    font-size: 7.5px;
+    letter-spacing: 0.16em;
+  }
+  .title-screen .title-logo {
+    margin-top: 2px;
+    font-size: clamp(2.1rem, 7.6vh + 0.8rem, 3.5rem);
+  }
+  .title-screen .title-subrow {
+    gap: 0.4rem;
+  }
+  .title-screen .title-subtitle {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    white-space: nowrap;
+  }
+  .title-screen .title-sub-line {
+    width: 0.9rem;
+  }
+  .title-screen .title-hero-id {
+    margin: 6px 0 0;
+    padding: 5px 8px 5px 9px;
+    max-width: 100%;
+  }
+  .title-screen .title-hero-id-eyebrow {
+    gap: 4px;
+    font-size: 7px;
+    letter-spacing: 0.14em;
+  }
+  .title-screen .title-hero-arrow {
+    width: 22px;
+    height: 22px;
+    font-size: 0.88rem;
+  }
+  .title-screen .title-hero-open {
+    padding: 0 1px;
+  }
+  .title-screen .title-hero-name {
+    max-width: 118px;
+    font-size: 0.95rem;
+  }
+  .title-screen .title-hero-level {
+    padding: 1px 5px 0;
+    font-size: 0.64rem;
+  }
+  .title-screen .title-dock {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin: 0;
+  }
+  .title-screen .title-caption {
+    display: none;
+  }
+  .title-screen .title-cmdbar {
+    flex: none;
+    height: clamp(86px, 25vh, 106px);
+    max-height: none;
+    grid-template-columns: 1.35fr repeat(5, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+    gap: 4px;
+  }
+  .title-screen .plaque-slot-primary {
+    grid-column: auto;
+    grid-row: auto;
+    min-height: 0;
+  }
+  .title-screen .plaque-slot:last-child {
+    grid-column: auto;
+  }
+  .title-screen .plaque,
+  .title-screen .plaque-slot-primary .plaque-primary {
+    height: 100%;
+    min-height: 0;
+  }
+  .title-screen .plaque-eyebrow,
+  .title-screen .plaque-pips {
+    display: none;
+  }
+  .title-screen .plaque-text {
+    left: 8px;
+    right: 6px;
+    bottom: 7px;
+    gap: 0;
+  }
+  .title-screen .plaque-slot-primary .plaque-text {
+    top: 7px;
+    bottom: 7px;
+    justify-content: flex-end;
+  }
+  .title-screen .plaque-label {
+    font-size: clamp(0.82rem, 2.7vh, 1.04rem);
+    line-height: 1;
+    letter-spacing: 0.03em;
+  }
+  .title-screen .plaque-slot-primary .plaque-label {
+    font-size: clamp(0.95rem, 3.1vh, 1.2rem);
+  }
+  .title-screen .plaque-key {
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .title-screen .plaque-star {
+    width: 40%;
+    opacity: 0.26;
+  }
+  .title-screen .plaque-art {
+    opacity: 0.45;
+  }
+  .title-screen .title-hint-row,
+  .title-screen .title-mobile-foot {
+    display: none;
+  }
+  .title-hero-bg-img {
+    object-position: 66% 42%;
+  }
+  .title-hero-tint {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(2, 9, 8, 0.82) 0%,
+        rgba(2, 9, 8, 0.52) 24%,
+        rgba(2, 9, 8, 0.08) 44%,
+        rgba(2, 9, 8, 0.02) 70%,
+        rgba(2, 9, 8, 0.12) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(2, 9, 8, 0.3) 0%,
+        rgba(2, 9, 8, 0) 18%,
+        rgba(2, 9, 8, 0) 62%,
+        rgba(2, 9, 8, 0.68) 100%
+      );
+  }
+  .title-hero-tint-bottom {
+    height: 22%;
+    opacity: 0.45;
+  }
+  .title-scene-hero .title-shade-top {
+    height: 18%;
+  }
+}

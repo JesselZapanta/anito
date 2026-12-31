@@ -380,6 +380,14 @@ Filipino folklore survival game:
   "Profile · Account Level N" instead of showing the player name, so no player
   name renders on the landing screen. Verified title fits 568×320 → 2560×1440
   with 0 overflow; tsc/lint/build pass.
+- **2026-12-31 — Follow-up 7 (hero backdrop visibility)**: Collapsed the
+  desktop title menu to a single-row 6-tile dock (heights 86–172px instead of
+  two stacked rows), moved phone-landscape menus into a compact 6-tile bottom
+  bar so the hero art owns the upper 70% of the screen, and lightened the
+  generated + CSS fades (left/top/bottom/vignette) so the hero illustration is
+  clearly visible while text stays readable. Verified 0 overflow and no clipped
+  plaque labels at 568×320, 667×375, 844×390, 960×600, 1024×600, 1280×650/720,
+  1366×768, 1536×864, 1600×900, 1920×1080, 2200×1200, 2560×1440.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);
