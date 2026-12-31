@@ -4881,3 +4881,472 @@ html[data-quality="low"] .plaque-slot::after {
     max-width: 74px;
   }
 }
+
+/* ================================================================== */
+/*  ALAMAT STORY LIBRARY — ANIMATED TALE THREAD                        */
+/* ================================================================== */
+
+.story-list-pane {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(242, 193, 78, 0.07), transparent 55%),
+    rgba(0, 0, 0, 0.36);
+}
+
+/* Soft drifting lantern-light blobs behind the thread */
+.story-ambient {
+  overflow: hidden;
+}
+.story-ambient::before,
+.story-ambient::after {
+  content: "";
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 9999px;
+  filter: blur(46px);
+  will-change: transform;
+}
+.story-ambient::before {
+  top: -70px;
+  left: -60px;
+  background: radial-gradient(circle, rgba(242, 193, 78, 0.22), transparent 68%);
+  animation: storyAmbientA 13s ease-in-out infinite alternate;
+}
+.story-ambient::after {
+  bottom: -80px;
+  right: -55px;
+  background: radial-gradient(circle, rgba(91, 192, 235, 0.15), transparent 68%);
+  animation: storyAmbientB 16s ease-in-out infinite alternate;
+}
+@keyframes storyAmbientA {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(36px, 42px, 0) scale(1.18);
+  }
+}
+@keyframes storyAmbientB {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.1);
+  }
+  to {
+    transform: translate3d(-34px, -30px, 0) scale(0.94);
+  }
+}
+
+/* Pulsing gold pin next to the list heading */
+.story-pin {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ffd166;
+  animation: storyPin 2.4s ease-in-out infinite;
+}
+@keyframes storyPin {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(242, 193, 78, 0.16),
+      0 0 8px rgba(255, 209, 102, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(242, 193, 78, 0.06),
+      0 0 14px rgba(255, 209, 102, 0.8);
+  }
+}
+
+/* Tale rows — a connected ledger/thread, not a card grid */
+.story-row {
+  --accent: #f2c14e;
+  isolation: isolate;
+  border-color: rgba(255, 255, 255, 0.07);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 42%),
+    rgba(4, 16, 13, 0.4);
+  animation: storyRowIn 0.4s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  animation-delay: calc(var(--i, 0) * 32ms);
+  will-change: transform, opacity;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+@keyframes storyRowIn {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Left accent bar */
+.story-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 30%, transparent)
+  );
+  opacity: 0.28;
+  transform: scaleY(0.32);
+  transform-origin: center;
+  transition:
+    transform 0.24s ease,
+    opacity 0.24s ease;
+  z-index: 2;
+}
+
+/* Light sweep on hover / active */
+.story-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.1) 48%,
+    transparent 66%
+  );
+  transform: translateX(-130%);
+  opacity: 0;
+  pointer-events: none;
+}
+.story-row:hover::after {
+  opacity: 1;
+  animation: storyRowSweep 0.7s ease;
+}
+.story-row-active::after {
+  opacity: 1;
+  animation: storyRowSweep 3.8s ease-in-out infinite;
+}
+@keyframes storyRowSweep {
+  0% {
+    transform: translateX(-130%);
+  }
+  55%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+.story-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 48%),
+    rgba(6, 22, 17, 0.58);
+}
+.story-row:hover::before,
+.story-row-active::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* Active (selected) tale: unmistakable, non-reclickable */
+.story-row-active,
+.story-row-active:hover {
+  cursor: default;
+  border-color: var(--accent);
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      rgba(12, 28, 22, 0.62) 55%,
+      rgba(0, 0, 0, 0.3)
+    ),
+    rgba(6, 22, 17, 0.65);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent),
+    0 10px 26px rgba(0, 0, 0, 0.42),
+    0 0 26px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* Vertical thread rail segment behind each node */
+.story-rail {
+  position: absolute;
+  left: 21px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(242, 193, 78, 0.14), rgba(242, 193, 78, 0.26));
+  pointer-events: none;
+  transition:
+    background 0.25s ease,
+    box-shadow 0.25s ease;
+  z-index: 0;
+}
+.story-row:first-child .story-rail {
+  top: 50%;
+}
+.story-row:last-child .story-rail {
+  bottom: 50%;
+}
+.story-row:only-child .story-rail {
+  display: none;
+}
+.story-row-active .story-rail {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 90%, transparent),
+    color-mix(in srgb, var(--accent) 35%, transparent)
+  );
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Node medallion */
+.story-node {
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background: rgba(4, 14, 11, 0.9);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.35);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+.story-row:hover .story-node {
+  transform: scale(1.07);
+  border-color: var(--accent);
+}
+.story-row-active .story-node {
+  border-color: #ffe6a3;
+  background: linear-gradient(180deg, #ffe08a, #e0a133 60%, #b56b1a);
+  color: #1a0e03;
+  font-weight: 800;
+  animation: storyNodePulse 2s ease-in-out infinite;
+}
+@keyframes storyNodePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
+      0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 8%, transparent),
+      0 0 22px color-mix(in srgb, var(--accent) 85%, transparent);
+  }
+}
+.story-row-done:not(.story-row-active) .story-node {
+  border-color: rgba(126, 224, 168, 0.7);
+  background: rgba(24, 82, 60, 0.75);
+  color: #c9ffe0;
+}
+.story-row-locked {
+  opacity: 0.62;
+}
+.story-row-locked:hover {
+  opacity: 0.86;
+}
+.story-row-locked .story-node {
+  border-style: dashed;
+  border-color: rgba(244, 234, 210, 0.28);
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(244, 234, 210, 0.55);
+}
+
+.story-eyebrow {
+  color: color-mix(in srgb, var(--accent) 86%, #ffffff 14%);
+}
+.story-title {
+  color: #fff3d6;
+  transition: color 0.2s ease;
+}
+.story-row:hover .story-title {
+  color: #fff8e6;
+}
+.story-row-active .story-title {
+  color: #fffbe8;
+}
+.story-blurb {
+  color: rgba(244, 234, 210, 0.55);
+}
+.story-row-active .story-blurb {
+  color: rgba(244, 234, 210, 0.72);
+}
+
+/* Active pill + pulsing dot */
+.story-active-pill {
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 30%, transparent),
+    color-mix(in srgb, var(--accent) 12%, transparent)
+  );
+  color: #fff8e1;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.story-active-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #ffe6a3;
+  animation: storyActiveDot 1.4s ease-in-out infinite;
+}
+@keyframes storyActiveDot {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.85);
+    box-shadow: 0 0 0 0 rgba(255, 230, 163, 0.45);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 3px rgba(255, 230, 163, 0);
+  }
+}
+
+/* Trailing arrow */
+.story-go {
+  color: var(--accent);
+  opacity: 0.35;
+  transform: translateX(-2px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.story-row:hover .story-go {
+  opacity: 0.95;
+  transform: translateX(2px);
+}
+.story-row-active .story-go {
+  opacity: 1;
+  transform: translateX(0);
+  animation: storyGoNudge 1.5s ease-in-out infinite;
+}
+@keyframes storyGoNudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+/* Detail pane accent + transition */
+.story-detail {
+  border-color: color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, 0.1));
+  background:
+    radial-gradient(
+      90% 60% at 100% 0%,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 60%
+    ),
+    rgba(0, 0, 0, 0.36);
+}
+.story-detail-beam {
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--accent), #ffe6a3, var(--accent), transparent);
+  background-size: 200% 100%;
+  animation: storyBeam 4.5s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes storyBeam {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.story-detail-in {
+  animation: storyDetailIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes storyDetailIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Begin-tale pending state */
+.story-starting {
+  filter: saturate(1.1) brightness(1.05);
+}
+.story-start-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 2px solid rgba(26, 14, 3, 0.3);
+  border-top-color: #1a0e03;
+  animation: storySpin 0.65s linear infinite;
+}
+@keyframes storySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Short landscape: tighter rows, hide blurb so more tales are visible */
+@media (max-height: 460px) {
+  .story-row {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+  .story-blurb {
+    display: none;
+  }
+  .story-blurb + span {
+    margin-top: 0.2rem;
+  }
+  .story-row::before {
+    top: 5px;
+    bottom: 5px;
+  }
+}
+/* Tiny landscape phones: drop the list heading too so more rows fit */
+@media (max-height: 380px) {
+  .story-list-head {
+    display: none;
+  }
+  .story-row {
+    padding-top: 0.22rem;
+    padding-bottom: 0.22rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-row,
+  .story-row::after,
+  .story-row-active .story-node,
+  .story-row-active .story-go,
+  .story-active-dot,
+  .story-pin,
+  .story-ambient::before,
+  .story-ambient::after,
+  .story-detail-beam,
+  .story-detail-in,
+  .story-start-spinner {
+    animation: none !important;
+    transition: none !important;
+  }
+}

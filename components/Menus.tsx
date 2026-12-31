@@ -1323,8 +1323,8 @@ type DropdownOption<T extends string> = {
   hint?: string;
 };
 
-/** Custom accessible dropdown (no native <select>) used for store / gear sorting. */
-function ShopDropdown<T extends string>({
+/** Custom accessible dropdown (no native <select>) used for sorting & filters. */
+export function ShopDropdown<T extends string>({
   value,
   options,
   onChange,
@@ -1400,7 +1400,7 @@ function ShopDropdown<T extends string>({
         <div
           role="listbox"
           aria-label={label}
-          className={`shop-dd-menu absolute z-40 w-48 max-w-[72vw] rounded-xl border border-[#f2c14e]/30 bg-[#071511]/98 p-1 shadow-[0_18px_46px_rgba(0,0,0,0.65)] backdrop-blur-md ${
+          className={`shop-dd-menu thin-scroll absolute z-40 max-h-64 w-48 max-w-[72vw] overflow-y-auto rounded-xl border border-[#f2c14e]/30 bg-[#071511]/98 p-1 shadow-[0_18px_46px_rgba(0,0,0,0.65)] backdrop-blur-md ${
             menuDir === "up" ? "bottom-[calc(100%+4px)]" : "top-[calc(100%+4px)]"
           } ${menuAlign === "right" ? "right-0" : "left-0"}`}
         >

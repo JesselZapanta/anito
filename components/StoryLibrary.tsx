@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   ACT_ORDER,
   ACT_TITLES,
@@ -33,6 +33,7 @@ import type { CharacterId } from "@/game/types";
 import {
   ActiveHeroChip,
   MenuFrame,
+  ShopDropdown,
   TopBar,
   type MenuChromeProps,
 } from "./Menus";
@@ -55,6 +56,21 @@ type Entry =
 
 function chapterDifficulty(ch: ChapterDef): number {
   return Math.max(1, Math.min(4, ch.index));
+}
+
+/** Accent colour per act (0 = prologue). */
+const ACT_COLORS: Record<number, string> = {
+  0: "#ffd166",
+  1: "#ffb347",
+  2: "#5bc0eb",
+  3: "#7ee0a8",
+  4: "#ff8a5a",
+  5: "#b58ae8",
+  6: "#ffe66d",
+};
+
+function actAccent(act: number): string {
+  return ACT_COLORS[act] ?? "#f2c14e";
 }
 
 function Stars({ n }: { n: number }) {
@@ -104,7 +120,20 @@ export function StoryLibraryScreen(
   const [region, setRegion] = useState<string>("all");
   const [diff, setDiff] = useState<number | "all">("all");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  // Open on the page holding the selected tale (e.g. when arriving from the Mapa).
+  const [page, setPage] = useState(() => {
+    const chapterIdx = CHAPTER_ORDER.indexOf(selectedChapter);
+    if (chapterIdx >= 0) return Math.floor(chapterIdx / PAGE_SIZE) + 1;
+    const seedIdx = STORY_SEEDS.findIndex((s) => s.id === selectedChapter);
+    if (seedIdx >= 0) return Math.floor((CHAPTER_ORDER.length + seedIdx) / PAGE_SIZE) + 1;
+    return 1;
+  });
+
+  // Bring the active tale into view when the screen opens.
+  useEffect(() => {
+    const el = document.querySelector('[data-story-id][data-active="true"]');
+    el?.scrollIntoView({ block: "center" });
+  }, []);
 
   const totalTales = CHAPTER_ORDER.length + STORY_ORDER.length;
   const doneCount = [...CHAPTER_ORDER, ...STORY_ORDER].filter((id) =>
@@ -213,6 +242,55 @@ export function StoryLibraryScreen(
     setPage(1);
   };
 
+  const selAccent = actAccent(selSeed ? selSeed.act : PROLOGUE);
+  /** Remount key so the row entrance animation replays on filter/page changes. */
+  const listKey = `${act}-${region}-${diff}-${safePage}`;
+  const regionOptions = useMemo(
+    () => [
+      { value: "all", label: t("alamat.allRegions") },
+      ...REGION_ORDER.map((rid) => ({
+        value: rid as string,
+        label: loc(REGIONS[rid].nameL, lang),
+      })),
+    ],
+    [lang, t],
+  );
+  const diffOptions = useMemo(
+    () => [
+      { value: "all", label: t("alamat.allDifficulties") },
+      ...[1, 2, 3, 4, 5].map((d) => ({ value: String(d), label: "★".repeat(d) })),
+    ],
+    [t],
+  );
+
+  // Guard against double-clicks on "Begin Tale": show a brief entering state,
+  // lock the button, then launch once.
+  const [starting, setStarting] = useState(false);
+  const [startTimerId, setStartTimerId] = useState<number | null>(null);
+  useEffect(() => {
+    if (startTimerId == null) return;
+    return () => window.clearTimeout(startTimerId);
+  }, [startTimerId]);
+  const cancelStart = () => {
+    if (startTimerId != null) window.clearTimeout(startTimerId);
+    setStartTimerId(null);
+    if (starting) setStarting(false);
+  };
+  const chooseTale = (id: string) => {
+    if (id === selChapter.id) return;
+    cancelStart();
+    onSelectChapter(id);
+  };
+  const beginTale = () => {
+    if (!unlocked || starting) return;
+    setStarting(true);
+    const id = window.setTimeout(() => {
+      setStartTimerId(null);
+      onStart(selChapter.id, chosenChar);
+    }, 200);
+    setStartTimerId(id);
+  };
+
   return (
     <MenuFrame bg={selMap?.art}>
       <TopBar {...chrome} t={t} lang={lang} profile={profile} onBack={onBack} showGold />
@@ -276,51 +354,51 @@ export function StoryLibraryScreen(
           placeholder={t("alamat.searchPlaceholder")}
           className="field !w-[130px] shrink-0 !py-1 !text-[11px] sm:!w-[170px]"
         />
-        <select
+        <ShopDropdown
           value={region}
-          onChange={(e) => {
-            setRegion(e.target.value);
+          options={regionOptions}
+          onChange={(v) => {
+            setRegion(v);
             setPage(1);
           }}
-          aria-label={t("alamat.region")}
-          className="field hidden !w-auto shrink-0 !py-1 !text-[11px] sm:block"
-        >
-          <option value="all">{t("alamat.allRegions")}</option>
-          {REGION_ORDER.map((rid) => (
-            <option key={rid} value={rid}>
-              {loc(REGIONS[rid].nameL, lang)}
-            </option>
-          ))}
-        </select>
-        <select
-          value={diff}
-          onChange={(e) => {
-            setDiff(e.target.value === "all" ? "all" : Number(e.target.value));
+          label={t("alamat.region")}
+          className="hidden sm:block"
+          menuAlign="right"
+        />
+        <ShopDropdown
+          value={diff === "all" ? "all" : String(diff)}
+          options={diffOptions}
+          onChange={(v) => {
+            setDiff(v === "all" ? "all" : Number(v));
             setPage(1);
           }}
-          aria-label={t("alamat.difficulty")}
-          className="field hidden !w-auto shrink-0 !py-1 !text-[11px] md:block"
-        >
-          <option value="all">{t("alamat.allDifficulties")}</option>
-          {[1, 2, 3, 4, 5].map((d) => (
-            <option key={d} value={d}>
-              {"★".repeat(d)}
-            </option>
-          ))}
-        </select>
+          label={t("alamat.difficulty")}
+          className="hidden md:block"
+          menuAlign="right"
+        />
       </div>
 
       {/* Body: bounded list pane + bounded detail pane */}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.84fr)_minmax(0,1.16fr)] gap-2.5">
-        {/* LEFT: list */}
-        <div className="pane flex min-h-0 flex-col">
-          <div className="thin-scroll pane-scroll grid flex-1 grid-cols-2 content-start gap-1.5 p-1.5 max-[900px]:grid-cols-1">
+        {/* LEFT: animated tale thread (not a card grid) */}
+        <div className="pane story-list-pane relative flex min-h-0 flex-col">
+          <div aria-hidden="true" className="story-ambient pointer-events-none absolute inset-0" />
+          <div className="story-list-head relative flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-2.5 py-1.5">
+            <span className="flex items-center gap-1.5 font-condensed text-[11px] font-bold uppercase tracking-[0.16em] text-[#ffe6a3]">
+              <span className="story-pin" aria-hidden="true" />
+              {t("alamat.listTitle")}
+            </span>
+            <span className="short-hide hidden truncate text-[9px] text-[#f4ead2]/45 lg:inline">
+              {t("alamat.listHint")}
+            </span>
+          </div>
+          <div className="thin-scroll pane-scroll story-thread relative flex-1 overflow-x-hidden px-1.5 py-1.5">
             {pageItems.length === 0 ? (
-              <p className="col-span-full px-3 py-8 text-center text-xs text-[#f4ead2]/60">
+              <p className="px-3 py-8 text-center text-xs text-[#f4ead2]/60">
                 {t("alamat.noResults")}
               </p>
             ) : (
-              pageItems.map((entry) => {
+              pageItems.map((entry, idx) => {
                 const sUnlocked = isChapterUnlocked(entry.id, profile);
                 const sDone = profile.completedChapters.includes(entry.id);
                 const active = entry.id === selChapter.id;
@@ -336,46 +414,68 @@ export function StoryLibraryScreen(
                   ? loc(MAPS[entry.chapter.mapId].nameL, lang)
                   : loc(REGIONS[entry.seed.regionId]?.nameL, lang);
                 const stars = isChapter ? chapterDifficulty(entry.chapter) : entry.seed.difficulty;
+                const accent = actAccent(isChapter ? PROLOGUE : entry.seed.act);
                 return (
                   <button
-                    key={entry.id}
+                    key={`${listKey}-${entry.id}`}
                     type="button"
-                    onClick={() => onSelectChapter(entry.id)}
-                    className={`group flex min-w-0 flex-col rounded-xl border p-2 text-left transition ${
-                      active
-                        ? "border-[#f2c14e] bg-[#f2c14e]/[0.1] shadow-[0_0_18px_rgba(242,193,78,0.14)]"
-                        : isChapter
-                          ? "border-[#f2c14e]/25 bg-[#1a1508]/45 hover:border-[#f2c14e]/60"
-                          : "border-white/10 bg-black/35 hover:border-[#f2c14e]/45"
-                    }`}
+                    onClick={() => chooseTale(entry.id)}
+                    aria-current={active ? "true" : undefined}
+                    data-story-id={entry.id}
+                    data-active={active ? "true" : undefined}
+                    style={{ "--accent": accent, "--i": idx } as CSSProperties}
+                    className={`story-row group relative flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border py-2 pl-2 pr-2.5 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 ${
+                      active ? "story-row-active" : ""
+                    } ${sDone ? "story-row-done" : ""} ${!sUnlocked ? "story-row-locked" : ""}`}
                   >
-                    <div className="flex items-center gap-1 text-[7.5px] font-bold uppercase tracking-[0.12em]">
-                      <span
-                        className={`truncate ${isChapter ? "text-[#ffd166]" : "text-[#f2c14e]/85"}`}
-                      >
-                        {eyebrow}
+                    <span className="story-rail" aria-hidden="true" />
+                    <span className="story-node relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-condensed text-[12px] font-bold leading-none tracking-wider">
+                      {!sUnlocked ? (
+                        <LockIcon className="h-3 w-3" />
+                      ) : sDone ? (
+                        <CheckIcon className="h-3.5 w-3.5" />
+                      ) : isChapter ? (
+                        <span>{entry.chapter.index}</span>
+                      ) : (
+                        <span>{entry.seed.index}</span>
+                      )}
+                    </span>
+                    <span className="relative z-[1] min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="story-eyebrow truncate text-[7.5px] font-bold uppercase tracking-[0.14em]">
+                          {eyebrow}
+                        </span>
+                        {active ? (
+                          <span className="story-active-pill ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-[7.5px] font-black uppercase tracking-[0.12em]">
+                            <span className="story-active-dot" aria-hidden="true" />
+                            {t("alamat.active")}
+                          </span>
+                        ) : sDone ? (
+                          <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#2f8a62]/30 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-[0.1em] text-[#a9f2c8]">
+                            <CheckIcon className="h-2 w-2" />
+                            {t("alamat.completed")}
+                          </span>
+                        ) : !sUnlocked ? (
+                          <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-black/50 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-[0.1em] text-[#f4ead2]/55">
+                            <LockIcon className="h-2 w-2" />
+                            {t("alamat.locked")}
+                          </span>
+                        ) : null}
                       </span>
-                      {sDone ? (
-                        <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#2f8a62]/30 px-1.5 py-px text-[#a9f2c8]">
-                          <CheckIcon className="h-2 w-2" />
-                          {t("alamat.completed")}
-                        </span>
-                      ) : !sUnlocked ? (
-                        <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-black/50 px-1.5 py-px text-[#f4ead2]/55">
-                          <LockIcon className="h-2 w-2" />
-                        </span>
-                      ) : null}
-                    </div>
-                    <h3 className="mt-0.5 line-clamp-1 font-display text-[13px] font-extrabold leading-tight text-[#fff3d6]">
-                      {title}
-                    </h3>
-                    <p className="mt-0.5 line-clamp-1 text-[10px] leading-snug text-[#f4ead2]/55">
-                      {blurb}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between gap-1 text-[9px] text-[#f4ead2]/50">
-                      <span className="truncate">{where}</span>
-                      <Stars n={stars} />
-                    </div>
+                      <span className="story-title mt-0.5 block truncate font-display text-[13.5px] font-extrabold leading-tight">
+                        {title}
+                      </span>
+                      <span className="story-blurb mt-0.5 line-clamp-1 text-[10px] leading-snug">
+                        {blurb}
+                      </span>
+                      <span className="mt-1 flex items-center justify-between gap-1 text-[9px] text-[#f4ead2]/50">
+                        <span className="truncate">{where}</span>
+                        <Stars n={stars} />
+                      </span>
+                    </span>
+                    <span className="story-go relative z-[1] shrink-0" aria-hidden="true">
+                      <ArrowRightIcon className="h-3.5 w-3.5" />
+                    </span>
                   </button>
                 );
               })
@@ -405,8 +505,15 @@ export function StoryLibraryScreen(
         </div>
 
         {/* RIGHT: inline detail pane */}
-        <div className="pane flex min-h-0 flex-col">
-          <div className="thin-scroll pane-scroll flex-1 p-3">
+        <div
+          className="pane story-detail relative flex min-h-0 flex-col"
+          style={{ "--accent": selAccent } as CSSProperties}
+        >
+          <span aria-hidden="true" className="story-detail-beam" />
+          <div
+            key={selChapter.id}
+            className="thin-scroll pane-scroll story-detail-in flex-1 overflow-x-hidden p-3"
+          >
             {/* Detail head */}
             <div className="flex items-start gap-2.5">
               <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-[#f2c14e]/30 sm:h-16 sm:w-24">
@@ -688,18 +795,31 @@ export function StoryLibraryScreen(
             )}
             <button
               type="button"
-              disabled={!unlocked}
-              onClick={() => onStart(selChapter.id, chosenChar)}
-              className={`shrink-0 ${unlocked ? "btn-xs-gold" : "btn-xs-ghost cursor-not-allowed opacity-50"}`}
+              disabled={!unlocked || starting}
+              onClick={beginTale}
+              aria-busy={starting}
+              data-starting={starting ? "true" : undefined}
+              className={`story-cta shrink-0 ${
+                unlocked ? "btn-xs-gold shop-forge-btn" : "btn-xs-ghost cursor-not-allowed opacity-50"
+              } ${starting ? "story-starting" : ""}`}
             >
-              {completed
-                ? selKind === "chapter"
-                  ? t("story.replay")
-                  : t("alamat.replay")
-                : selKind === "chapter"
-                  ? t("story.start")
-                  : t("alamat.start")}
-              <ArrowRightIcon className="h-3.5 w-3.5" />
+              {starting ? (
+                <>
+                  {t("alamat.starting")}
+                  <span className="story-start-spinner" aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  {completed
+                    ? selKind === "chapter"
+                      ? t("story.replay")
+                      : t("alamat.replay")
+                    : selKind === "chapter"
+                      ? t("story.start")
+                      : t("alamat.start")}
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
+                </>
+              )}
             </button>
           </div>
         </div>

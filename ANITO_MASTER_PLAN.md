@@ -424,6 +424,22 @@ Filipino folklore survival game:
   Verified with trusted CDP mouse events: click Central Luzon → selected,
   drag from Central Visayas → selection unchanged, tap → selected, and
   click after zoom → selected. tsc/lint/build pass.
+- **2026-12-31 — Follow-up 11 (Story library active state + animated tale
+  thread)**: Replaced the boring 2-column story cards with an animated
+  "tale thread" list: act-coloured vertical rail + numbered/lock/check
+  medallions, staggered slide-in rows, drifting lantern-light ambience,
+  hover light sweep, and a clearly marked active row (glowing act-coloured
+  border, pulsing node, animated "ACTIVE" pill, nudging arrow). Clicking the
+  active row is now a no-op; the detail pane accents to the act colour with a
+  flowing top beam and re-enters on selection. The CTA shows a brief
+  "Entering the night..." pending state (disabled + spinner) so double-clicks
+  cannot start the tale twice. Story region/difficulty filters now use the
+  custom `ShopDropdown` (no native selects), opening on the page holding the
+  selected tale (e.g. from the Mapa) and scrolling it into view. Verified with
+  trusted CDP mouse events at 1009×880, 667×375 and 568×320: 1 active row at
+  all times, re-clicking active is inert, dropdown filtering works, triple
+  click on Begin Tale launches one run, zero page overflow, no console errors.
+  tsc/lint/build/tests pass.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);
