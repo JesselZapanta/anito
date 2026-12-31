@@ -57,13 +57,11 @@ import type {
 } from "@/game/types";
 import type { TFunc, UIKey } from "@/game/i18n";
 import {
-  MAX_PLAYER_NAME,
   WEAPON_MAX_LEVEL,
   accountLevelInfo,
   activeItemSets,
   achievementProgress,
   bestKeyForEndless,
-  canPersistLocally,
   equipGear,
   equipItem,
   equippedBy,
@@ -79,8 +77,6 @@ import {
   mapUnlockHint,
   nextItemUpgradeCost,
   profileFrameById,
-  sanitizePlayerName,
-  setPlayerName,
   sellGear,
   unequipGear,
   unequipItem,
@@ -476,53 +472,6 @@ export function TitleScreen(
   const activeRef = useRef(0);
   const [active, setActive] = useState(0);
 
-  // Player name (saved locally on this device via the profile store).
-  // `nameDraft === null` means "show the saved name"; while typing we keep the
-  // raw draft so spaces/caret never jump, then persist after a short pause.
-  const savedName = profile.playerName;
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saved" | "off">("idle");
-  const nameTimer = useRef<number | null>(null);
-  const saveTimer = useRef<number | null>(null);
-  const skipBlurRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (nameTimer.current) window.clearTimeout(nameTimer.current);
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    };
-  }, []);
-
-  const flashSaved = () => {
-    const ok = canPersistLocally();
-    setSaveState(ok ? "saved" : "off");
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => setSaveState("idle"), 2000);
-  };
-
-  const commitName = (value: string) => {
-    if (nameTimer.current) {
-      window.clearTimeout(nameTimer.current);
-      nameTimer.current = null;
-    }
-    setPlayerName(value);
-    setNameDraft(null);
-    flashSaved();
-  };
-
-  const onNameChange = (value: string) => {
-    // Cap at the limit while typing so the caret never jumps.
-    const next = value.slice(0, MAX_PLAYER_NAME);
-    setNameDraft(next);
-    if (saveState !== "idle") setSaveState("idle");
-    if (nameTimer.current) window.clearTimeout(nameTimer.current);
-    nameTimer.current = window.setTimeout(() => {
-      nameTimer.current = null;
-      setPlayerName(sanitizePlayerName(next));
-      flashSaved();
-    }, 550);
-  };
-
   const regionsFound = profile.discoveredRegions.length;
   const nextMainId = CHAPTER_ORDER.find(
     (id) => !profile.completedChapters.includes(id),
@@ -899,8 +848,8 @@ export function TitleScreen(
                 />
               </span>
               <span className="hidden min-w-0 flex-col text-left leading-none min-[520px]:flex">
-                <span className="max-w-[112px] truncate text-[10px] font-extrabold tracking-wide text-[#fff3d6]">
-                  {profile.playerName || loc(titleAvatar.nameL, lang)}
+                <span className="max-w-[112px] truncate text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#fff3d6]">
+                  {t("title.profile")}
                 </span>
                 <span className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.16em] text-[#f2c14e]/85">
                   {t("profile.level", { n: titleLevel.level })}
@@ -991,64 +940,6 @@ export function TitleScreen(
             <span className="title-sub-line title-sub-line-r" />
           </div>
           <p className="title-tagline">{t("title.tagline")}</p>
-
-          <div className="title-nameplate">
-            <label className="title-name-label" htmlFor="anito-player-name">
-              <span className="title-name-label-star" aria-hidden="true">
-                ✦
-              </span>
-              {t("title.nameLabel")}
-            </label>
-            <span className="title-name-box">
-              <input
-                id="anito-player-name"
-                className="title-name-input"
-                type="text"
-                value={nameDraft ?? savedName}
-                onChange={(e) => onNameChange(e.target.value)}
-                onBlur={(e) => {
-                  if (skipBlurRef.current) {
-                    skipBlurRef.current = false;
-                    return;
-                  }
-                  commitName(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    skipBlurRef.current = true;
-                    setNameDraft(null);
-                    e.currentTarget.blur();
-                  }
-                }}
-                maxLength={MAX_PLAYER_NAME}
-                placeholder={t("title.namePlaceholder")}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="words"
-                spellCheck={false}
-                enterKeyHint="done"
-                aria-describedby="anito-player-save"
-              />
-            </span>
-            <span
-              id="anito-player-save"
-              className="title-name-saved"
-              data-flash={saveState === "saved"}
-              data-off={saveState === "off"}
-              aria-live="polite"
-            >
-              <span className="title-name-saved-star" aria-hidden="true">
-                ✦
-              </span>
-              {saveState === "off"
-                ? t("title.localSaveOff")
-                : t("title.localSave")}
-            </span>
-          </div>
 
           {/* Active hero nameplate — the hero itself is the full-screen backdrop */}
           <div className="title-hero-id">

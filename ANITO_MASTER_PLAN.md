@@ -374,6 +374,12 @@ Filipino folklore survival game:
   layout fits at 568×320, 667×375, 844×390, 960×600, 1024×600, 1280×650/720,
   1366×768, 1536×864, 1600×900, 1920×1080, 2200×1200, 2560×1440 (0 overflow)
   and visually checked Bantay, Mandirigma, Magsasaka, Manunulat, Babaylan.
+- **2026-12-31 — Follow-up 6 (remove landing name editor)**: Removed the
+  Babaylan-name input/nameplate state and JSX from the title screen (display
+  name is edited in Profile → Overview). Landing profile chip now reads
+  "Profile · Account Level N" instead of showing the player name, so no player
+  name renders on the landing screen. Verified title fits 568×320 → 2560×1440
+  with 0 overflow; tsc/lint/build pass.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);

@@ -243,6 +243,10 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   arrows, click to open Character Hall); the choice persists in the profile and
   is used by Story, Map and Endless. Ambient stars, fireflies, embers, aura
   glow and readability gradients sit on top.
+- **Name lives in Profile**: the landing screen no longer shows a name field
+  or the player's name. The top-left chip (avatar + "Profile" + Account Level)
+  opens the Profile page, where the Display Name is edited (Overview tab);
+  the Settings gear sits next to it.
 - **Rotate overlay**: phones held upright (portrait, ≤ 900px) see a
   rotate-to-landscape prompt instead of a cramped portrait UI. Landscape phone
   layouts (844×390 and 667×375 verified) use a compact two-column title layout
