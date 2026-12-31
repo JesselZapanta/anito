@@ -694,6 +694,7 @@ export default function AnitoGame() {
           onBuy={handleBuy}
           onRecruit={handleRecruit}
           onForge={handleForge}
+          onOpenCharacters={() => setScreen("characters")}
         />
       )}
 

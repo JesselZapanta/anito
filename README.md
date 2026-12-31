@@ -182,12 +182,25 @@ Open http://localhost:3000. (If port 3000 is busy: `npx next dev -p 3001`.)
   starting shield, slowing aura, ultimate recharge, gold rush).
 - **Item levels 1–5** upgraded with gold (+20% effect per level).
 - **9 set bonuses**, all equippable within the four slots (verified by tests).
-- Shop (**Tindahan**): full-height **master–detail** layout — Items tab (loadout
-  strip, slot/owned filters, search, bounded gallery of unique-art relics,
-  inline detail pane with equip/unequip, buy, upgrade and set tracking),
-  Heroes tab (recruit 11 shop heroes, inline detail), Panday tab (forge
-  ★–★5/Legendary gear + **Weapon Mastery** Lv 1–10, +6% weapon damage per
-  level). No modal popups and no "load more" infinite scroll.
+- Shop (**Tindahan**) — redesigned for clarity and animated:
+  - header wallet (pops on gold change) + three tabs with subtitles: **Relics**
+    (buy/equip/upgrade), **Heroes** (recruit/view kit), **Panday** (forge gear
+    + weapon mastery).
+  - **Relics**: clickable 4-slot loadout strip, search + owned/shop segmented
+    filter + slot chips with counts, animated card gallery, rare-colour detail
+    header, Effect / Special effect / Lore / Set bonus (with piece pips) and a
+    single clear CTA (Buy → Equip → Upgrade) with toast feedback.
+  - **Heroes**: progress header, animated hero cards showing price or owned +
+    level, detail with passive/active/ultimate, story-unlock hint, pinned
+    Recruit/Owned CTA + shortcut to Character Hall.
+  - **Panday**: animated forge stage (pulsing furnace glow, rising embers,
+    swinging hammer, shaking anvil, spark bursts, "Forging..." state, rarity
+    reveal on result), compact rarity-odds chips, gold-priced Forge button,
+    and a clearer Weapon Mastery panel (`Lv n/10`, 10-segment bars, +% damage,
+    animated train feedback, mastered count).
+  - Tab/panel entrance animations, card hover/selection flashes, detail slide
+    and success/error toasts; reduced-motion respected. No modal popups and no
+    "load more" infinite scroll.
 - Every one of the 58 expanded relics has its own hand-built SVG glyph, palette
   and backdrop (`scripts/gen-art-items-expanded.mjs`); every one of the 19
   expanded heroes has its own scene (`scripts/gen-art-characters-expanded.mjs`).

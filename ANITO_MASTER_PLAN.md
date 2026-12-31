@@ -388,6 +388,19 @@ Filipino folklore survival game:
   clearly visible while text stays readable. Verified 0 overflow and no clipped
   plaque labels at 568×320, 667×375, 844×390, 960×600, 1024×600, 1280×650/720,
   1366×768, 1536×864, 1600×900, 1920×1080, 2200×1200, 2560×1440.
+- **2026-12-31 — Follow-up 8 (store + Panday redesign & animations)**:
+  Rewrote `ShopScreen`: single-row header with wallet (gold pop animation),
+  3 tabs with subtitles; Relics tab with clickable loadout, search + segmented
+  owned/shop filter + slot chips with counts, animated cards, rarity-tinted
+  detail sections and clear Buy/Equip/Upgrade flow + toasts; Heroes tab with
+  price/owned cards, kit detail, story-unlock hint, Recruit/Owned CTA and
+  Character Hall shortcut; Panday tab with an animated forge stage (glow,
+  embers, hammer swing, anvil shake, spark burst, forging state, rarity reveal)
+  and a clearer Weapon Mastery panel (Lv n/10, 10-seg bars, mastered count,
+  train feedback). Added 24 EN/TL i18n keys, shop/forge animations + reduced
+  motion support. Verified desktop 1009×880 and phone 568×320/667×375/844×390
+  (no page overflow; header fits EN + TL); buy/equip/upgrade/recruit/forge/
+  train interactions verified. tsc/lint/build pass.
 
 - **2026-12-30 — Session 2 (Profile page, Settings, PWA/offline, Act VII)**:
   - **Player Profile (Profile v5)**: bumped profile to v5 (v3/v4 auto-migrate);

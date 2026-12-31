@@ -4123,3 +4123,577 @@ html[data-quality="low"] .plaque-slot::after {
     height: 18%;
   }
 }
+
+/* ================================================================== */
+/*  TINDAHAN (STORE) REDESIGN + FORGE ANIMATIONS                       */
+/* ================================================================== */
+
+/* Header wallet pulse */
+.shop-gold-pop {
+  animation: shopGoldPop 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@keyframes shopGoldPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 5px rgba(242, 193, 78, 0.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Tabs */
+.shop-tabs {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.shop-tab {
+  color: rgba(244, 234, 210, 0.68);
+  border: 1px solid transparent;
+}
+.shop-tab:hover {
+  color: #ffe6a3;
+  background: rgba(242, 193, 78, 0.09);
+}
+.shop-tab-active,
+.shop-tab-active:hover {
+  color: #1a0e03;
+  border-color: rgba(255, 230, 163, 0.75);
+  background: linear-gradient(180deg, #f7cf68 0%, #e0a133 55%, #b56b1a 100%);
+  box-shadow:
+    0 4px 14px rgba(242, 193, 78, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.shop-tab-active .shop-tab-sub {
+  opacity: 0.68;
+}
+
+/* Tab panel entrance */
+.shop-panel {
+  animation: shopPanelIn 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes shopPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Loadout slot swap */
+.shop-slot-in {
+  animation: shopSlotIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes shopSlotIn {
+  from {
+    opacity: 0.25;
+    transform: translateY(-3px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Slot chips */
+.shop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.32);
+  padding: 0.26rem 0.58rem 0.2rem;
+  font-family: var(--font-condensed);
+  font-size: 0.7rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(244, 234, 210, 0.62);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+.shop-chip:hover {
+  border-color: rgba(242, 193, 78, 0.45);
+  color: #ffe6a3;
+}
+.shop-chip:active {
+  transform: scale(0.96);
+}
+.shop-chip-active,
+.shop-chip-active:hover {
+  border-color: #f2c14e;
+  background: linear-gradient(180deg, #f7cf68 0%, #d99a2e 100%);
+  color: #1a0e03;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(242, 193, 78, 0.25);
+}
+
+/* Item / hero cards */
+.shop-card {
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    background-color 0.18s ease;
+  will-change: transform;
+}
+.shop-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(242, 193, 78, 0.55);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+.shop-card:active {
+  transform: translateY(-1px) scale(0.985);
+}
+.shop-card-active,
+.shop-card-active:hover {
+  border-color: #f2c14e;
+  background: linear-gradient(180deg, rgba(242, 193, 78, 0.16), rgba(242, 193, 78, 0.04));
+  box-shadow:
+    0 0 0 1px rgba(242, 193, 78, 0.35),
+    0 0 22px rgba(242, 193, 78, 0.26);
+}
+.shop-card-flash {
+  animation: shopCardFlash 0.7s ease-out both;
+}
+@keyframes shopCardFlash {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(255, 230, 163, 0.95),
+      0 0 28px rgba(255, 209, 102, 0.85);
+    filter: brightness(1.25);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(255, 230, 163, 0);
+    filter: brightness(1);
+  }
+}
+
+/* Detail pane entrance + hero header */
+.shop-detail-in {
+  animation: shopDetailIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes shopDetailIn {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.shop-detail-hero {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Feedback toasts */
+.shop-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  padding: 0.3rem 0.85rem 0.24rem;
+  font-family: var(--font-condensed);
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: shopToastIn 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.shop-toast-ok {
+  border: 1px solid rgba(126, 224, 168, 0.65);
+  background: linear-gradient(180deg, #1c5c45, #0e3328);
+  color: #d9ffe9;
+}
+.shop-toast-bad {
+  border: 1px solid rgba(255, 122, 92, 0.6);
+  background: linear-gradient(180deg, #5c1f18, #33100c);
+  color: #ffd0c4;
+}
+@keyframes shopToastIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Inline mastery toast (not centred) */
+.shop-inline-toast {
+  display: inline-block;
+  animation: shopInlineIn 0.3s ease-out both;
+}
+@keyframes shopInlineIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Shimmer sweep for primary purchase / forge buttons */
+.shop-forge-btn {
+  position: relative;
+  overflow: hidden;
+}
+.shop-forge-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    transparent 22%,
+    rgba(255, 255, 255, 0.38) 45%,
+    transparent 68%
+  );
+  transform: translateX(-130%);
+  animation: shopShimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes shopShimmer {
+  0%,
+  55% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+/* Panday forge stage */
+.forge-stage {
+  background: radial-gradient(
+    120% 100% at 50% 100%,
+    rgba(96, 36, 14, 0.88) 0%,
+    rgba(30, 15, 11, 0.94) 48%,
+    rgba(6, 10, 9, 0.97) 100%
+  );
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+.forge-stage-active {
+  box-shadow:
+    inset 0 0 46px rgba(255, 120, 40, 0.35),
+    0 0 26px rgba(255, 140, 60, 0.18);
+}
+.forge-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    58% 62% at 50% 84%,
+    rgba(255, 157, 60, 0.32) 0%,
+    rgba(255, 90, 40, 0.1) 45%,
+    transparent 72%
+  );
+  animation: forgeGlowPulse 3.2s ease-in-out infinite;
+}
+.forge-stage-active .forge-glow {
+  background: radial-gradient(
+    64% 74% at 50% 80%,
+    rgba(255, 196, 90, 0.62) 0%,
+    rgba(255, 110, 40, 0.28) 45%,
+    transparent 76%
+  );
+  animation-duration: 0.55s;
+}
+@keyframes forgeGlowPulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+.forge-anvil-svg {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  width: 36%;
+  max-width: 200px;
+  opacity: 0.7;
+  transform: translateX(-50%);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.forge-hammer-svg {
+  position: absolute;
+  right: 8%;
+  top: 9%;
+  width: 22%;
+  max-width: 104px;
+  opacity: 0.68;
+  transform-origin: 66% 88%;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.forge-stage-active .forge-hammer-svg {
+  opacity: 0.92;
+  animation: forgeHammerSwing 0.44s cubic-bezier(0.3, 0, 0.2, 1) 2 both;
+}
+@keyframes forgeHammerSwing {
+  0% {
+    transform: rotate(-44deg);
+  }
+  55% {
+    transform: rotate(36deg);
+  }
+  72% {
+    transform: rotate(25deg);
+  }
+  100% {
+    transform: rotate(-44deg);
+  }
+}
+.forge-stage-active .forge-anvil-svg {
+  animation: forgeAnvilShake 0.44s ease-in-out 2 both;
+}
+@keyframes forgeAnvilShake {
+  0%,
+  100% {
+    transform: translateX(-50%) translate(0, 0) rotate(0);
+  }
+  55% {
+    transform: translateX(-50%) translate(2px, 2px) rotate(1.4deg);
+  }
+}
+.forge-embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.forge-embers span {
+  position: absolute;
+  left: var(--x, 50%);
+  bottom: 6%;
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff3b0 0%, #ff9d3c 62%, transparent 100%);
+  box-shadow: 0 0 10px #ff9d3c;
+  opacity: 0;
+  animation: forgeEmber var(--dur, 3s) linear var(--dl, 0s) infinite;
+}
+.forge-stage-active .forge-embers span {
+  animation-duration: 1.4s;
+}
+@keyframes forgeEmber {
+  0% {
+    opacity: 0;
+    transform: translateY(0) translateX(0) scale(0.7);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-170px) translateX(18px) scale(0.2);
+  }
+}
+.forge-emblem {
+  box-shadow:
+    0 0 30px rgba(255, 157, 60, 0.45),
+    inset 0 0 16px rgba(255, 157, 60, 0.25);
+}
+.forge-emblem::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 9999px;
+  border: 1px dashed rgba(255, 179, 71, 0.45);
+  animation: forgeRing 10s linear infinite;
+}
+@keyframes forgeRing {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.forge-sparks {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  z-index: 5;
+  pointer-events: none;
+}
+.forge-sparks span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #fff3b0, #ff9d3c);
+  box-shadow:
+    0 0 10px #ff9d3c,
+    0 0 4px #fff6d6;
+  opacity: 0;
+  animation: forgeSpark 0.7s ease-out var(--dl, 0ms) 2 both;
+}
+@keyframes forgeSpark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateY(0) scale(0.6);
+  }
+  16% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateY(calc(var(--d, 60px) * -1)) scale(0.25);
+  }
+}
+.forge-idle-icon {
+  animation: forgeIdleBob 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 157, 60, 0.55));
+}
+@keyframes forgeIdleBob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+/* Weapon mastery cards */
+.mastery-card {
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.2s ease;
+}
+.mastery-card:hover {
+  transform: translateY(-1px);
+  background: rgba(0, 0, 0, 0.42);
+}
+.shop-mastery-flash {
+  animation: masteryFlash 0.7s ease-out both;
+}
+@keyframes masteryFlash {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(255, 230, 163, 0.8),
+      0 0 22px rgba(242, 193, 78, 0.55);
+    filter: brightness(1.22);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(255, 230, 163, 0);
+    filter: brightness(1);
+  }
+}
+.mastery-seg-pop {
+  animation: masterySegPop 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.25) both;
+}
+@keyframes masterySegPop {
+  0% {
+    transform: scaleY(0.4) scaleX(0.5);
+    filter: brightness(2.2);
+  }
+  60% {
+    transform: scaleY(1.5) scaleX(1.05);
+  }
+  100% {
+    transform: scaleY(1) scaleX(1);
+    filter: brightness(1);
+  }
+}
+
+/* Short landscape: compress store chrome so panes keep breathing room */
+@media (max-height: 460px) {
+  .shop-loadout > div {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+  .shop-loadout img {
+    height: 1.5rem;
+    width: 1.5rem;
+  }
+  .forge-stage {
+    min-height: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-panel,
+  .shop-detail-in,
+  .shop-card-flash,
+  .shop-toast,
+  .shop-inline-toast,
+  .shop-gold-pop,
+  .shop-slot-in,
+  .shop-card,
+  .forge-glow,
+  .forge-hammer-svg,
+  .forge-anvil-svg,
+  .forge-sparks span,
+  .forge-embers span,
+  .forge-emblem::before,
+  .forge-idle-icon,
+  .shop-forge-btn::after,
+  .shop-mastery-flash,
+  .mastery-seg-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 620px) {
+  .shop-tabs .shop-tab {
+    gap: 0.25rem;
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+  .shop-tabs .shop-tab svg {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .shop-tabs .shop-tab {
+    gap: 0.3rem;
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+  .shop-tabs .shop-tab > span > span:first-child {
+    font-size: 11px;
+  }
+  .shop-tabs .shop-tab svg {
+    height: 0.8rem;
+    width: 0.8rem;
+  }
+}
